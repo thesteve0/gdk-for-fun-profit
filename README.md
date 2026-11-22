@@ -8,14 +8,14 @@ The running example will be an **educational day-trading learning partner** with
 
 ## Current scope: foundation only
 
-`base` contains shared support, not a complete tutor. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`. Only `base` is being constructed in this pass. Demo branches, tags, commits, and pushes are outside this pass.
+`base` contains shared support, not a complete tutor. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`. This branch remains foundation-only. The user has authorized an additive shared display-control rename and local commit on `base`; D1 runtime code stays on its own branch. Tags, pushes, additional branches, and further legacy copies remain outside this maintenance pass.
 
 The foundation consists of:
 
-- `src/lib.rs` and a thin `src/main.rs`, with shared `calculator`, `provider_setup`, and `presentation` modules and their child tests.
+- `src/lib.rs` and a thin `src/main.rs`, with shared `calculator`, `provider_setup`, and `display_control` modules and their child tests.
 - The existing validated calculator rules: explicit checked exact-decimal arithmetic, an allowlisted tool adapter, argument validation, and its schema.
 - Callable provider setup that loads dotenv/configuration, chooses the first configured model, and constructs a provider. **The binary does not call it.**
-- Presentation palette and independent stdout/stderr terminal/plain-output gating. Tutor-specific `TerminalProse` rendering is deferred.
+- Shared `display_control` palette and independent stdout/stderr terminal/plain-output gating. Tutor-specific `TerminalProse` rendering is deferred.
 
 **The base binary takes no arguments, makes no model requests, starts no agent, and reads or writes no learner files. It requires no running infrastructure.** It does not offer a chooser, slash commands, retrieval, compaction, tracing, or evaluation.
 

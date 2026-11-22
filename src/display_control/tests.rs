@@ -67,7 +67,7 @@ fn actual_environment_gating_is_checked_in_isolated_processes() -> std::io::Resu
         command
             .args([
                 "--exact",
-                "presentation::tests::actual_environment_gating_is_checked_in_isolated_processes",
+                "display_control::tests::actual_environment_gating_is_checked_in_isolated_processes",
                 "--nocapture",
             ])
             .env(EXPECTED, expected)

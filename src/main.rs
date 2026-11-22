@@ -1,4 +1,4 @@
-use day_trader_tutor::presentation::{print_heading, print_status};
+use day_trader_tutor::display_control::{print_heading, print_status};
 
 fn main() {
     print_heading("Day-trading tutor: shared foundation");

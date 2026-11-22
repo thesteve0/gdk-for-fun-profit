@@ -1,4 +1,5 @@
-//! Presentation-only styles. Never put ANSI escapes in application or provider data.
+//! Shared terminal display controls, independent of demo-specific rendering.
+//! Never put ANSI escapes in application or provider data.
 
 use std::{
     env,

@@ -4,5 +4,5 @@
 //! They do not start an agent, call a model, or manage learner state.
 
 pub mod calculator;
-pub mod presentation;
+pub mod display_control;
 pub mod provider_setup;

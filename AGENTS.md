@@ -4,15 +4,15 @@
 
 **gdk-for-fun-profit** is a demo-driven Rust talk about purpose-built harnesses helping smaller models, not a claim of universal model superiority. The SDK is oi-kit (formerly GDK); this is not a repository rename. Keep wording generic: no venue, date, or event names. The domain is an educational day-trading learning partner with a deterministic calculator, never trade execution or personalized financial recommendations.
 
-Read `README.md` and `git status` first. Preserve unrelated staged/unstaged work; ask before big moves or uncertain scope/architecture changes. Work in small, projector-readable steps. The approved pass constructs **foundation only** on `base` from adapted baseline `84264ee` on `main`, not a full application migration. The user has reviewed the documentation plan. No commits, tags, pushes, other demo branches, new GitHub repositories, or further legacy copies in this pass.
+Read `README.md` and `git status` first. Preserve unrelated staged/unstaged work; ask before big moves or uncertain scope/architecture changes. Work in small, projector-readable steps. The foundation remains **foundation only** on `base` from adapted baseline `84264ee` on `main`, not a full application migration. The current approved maintenance renames the shared display-control module and creates an additive local commit on `base`; no D1 runtime code belongs on this branch. No tags, pushes, other demo branches, new GitHub repositories, or further legacy copies in this pass.
 
 ## Foundation boundary and dependency authority
 
 - Root package/bin: `day-trader-tutor`; library: `day_trader_tutor`; Rust **1.95.0**.
-- `src/` contains `lib.rs`, thin `main.rs`, `calculator.rs`, `provider_setup.rs`, `presentation.rs`, and each module's child tests. Do not leave later-layer modules active or scaffold future features.
+- `src/` contains `lib.rs`, thin `main.rs`, `calculator.rs`, `provider_setup.rs`, `display_control.rs`, and each module's child tests. Do not leave later-layer modules active or scaffold future features.
 - Base main takes no arguments, makes no model requests, starts no agent, reads/writes no learner files, and requires no infrastructure. No chooser, slash commands, retrieval, compaction, or tracing.
 - Callable provider support loads dotenv/config, chooses the first model, and constructs a provider. The binary does not call it. Do not advertise a provider-file CLI override in base.
-- Reuse the current validated calculator's explicit checked exact-decimal rules, allowlisted adapter/schema, and argument validation. Presentation owns palette and stdout/stderr terminal/plain gating; defer tutor `TerminalProse`.
+- Reuse the current validated calculator's explicit checked exact-decimal rules, allowlisted adapter/schema, and argument validation. `display_control` owns palette and stdout/stderr terminal/plain gating; defer tutor `TerminalProse`.
 - Approved root dependencies: `anyhow`, `dotenvy`, `oi-kit-provider-types`, `oi-kit-providers` with `rustls-tls`, `rmcp` compatible with the SDK's 3.9.0 semver requirement (validated resolution 3.11.0), `rust_decimal`, `serde`, `serde_json`. Pin the two oi-kit crates exactly to `0.1.0-alpha.15`. No direct `oi-kit-agent` until D2.
 - Refresh other root dependency versions and `Cargo.lock` as approved; settle non-SDK exact pins only after validation/review. Old lock versions are not a preservation requirement. Consult official docs **and exact pinned SDK source** for API claims; newer docs do not authorize further migration.
 - `embedding-code/` stays separate, not a workspace member. Its manifest, lockfile, and workflow are outside this foundation change.
