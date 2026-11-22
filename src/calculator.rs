@@ -1,5 +1,6 @@
-// Lesson 14
-use goose_providers::conversation::message::ToolResult;
+//! Exact money and one allowlisted calculator; no model or trade execution.
+
+use oi_kit_provider_types::conversation::message::ToolResult;
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, ErrorData, JsonObject, Tool,
 };
@@ -7,8 +8,8 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
-pub(super) const TOOL_NAME: &str = "maximum_planned_loss";
-pub(super) fn execute_allowed_tool(
+pub const TOOL_NAME: &str = "maximum_planned_loss";
+pub fn execute_allowed_tool(
     tool_call: &ToolResult<CallToolRequestParams>,
 ) -> ToolResult<CallToolResult> {
     // Parse boundary: model output can already carry a protocol error.
@@ -130,7 +131,7 @@ fn parse_price(field: &str, raw: &str) -> Result<Decimal, String> {
     Ok(value)
 }
 
-pub(super) fn tool_definition() -> Tool {
+pub fn tool_definition() -> Tool {
     let schema: JsonObject = serde_json::from_value(json!({
         "type": "object",
         "properties": {
@@ -153,46 +154,4 @@ pub(super) fn tool_definition() -> Tool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tests::arguments;
-    #[test]
-    fn exact_loss_and_tweak_are_validated() -> Result<(), String> {
-        let default_loss = execute_maximum_planned_loss(&arguments(200))?;
-        let tweaked_loss = execute_maximum_planned_loss(&arguments(100))?;
-        assert_eq!(default_loss, "$100.00");
-        assert_eq!(tweaked_loss, "$50.00");
-        Ok(())
-    }
-
-    #[test]
-    fn untrusted_shape_and_domain_values_fail_without_panicking() {
-        for value in [
-            json!({"entry_price":51.20,"stop_price":"50.70","share_count":200}),
-            json!({"entry_price":"51.20","stop_price":"50.70","share_count":200,"ticker":"X"}),
-            json!({"entry_price":"51.20","stop_price":"50.70"}),
-            json!({"entry_price":"51.20","stop_price":"50.70","share_count":-1}),
-            json!({"entry_price":"51.20","stop_price":"50.70","share_count":0}),
-            json!({"entry_price":"51.20","stop_price":"50.70","share_count":1.5}),
-            json!({"entry_price":"50.70","stop_price":"50.70","share_count":200}),
-            json!({"entry_price":"49.00","stop_price":"50.70","share_count":200}),
-            json!({"entry_price":"51.20000","stop_price":"50.70","share_count":200}),
-            json!({"entry_price":"0","stop_price":"50.70","share_count":200}),
-            json!({"entry_price":"51.20","stop_price":"-1","share_count":200}),
-            json!({"entry_price":"79228162514264337593543950335","stop_price":"1","share_count":200}),
-        ] {
-            let args = match value {
-                Value::Object(args) => args,
-                _ => panic!("test fixture is a JSON object"),
-            };
-            assert!(execute_maximum_planned_loss(&args).is_err());
-        }
-        for raw in ["1e2", "+1", " 1", "1_0", ".5", "5.", "1.2.3", "not-money"] {
-            assert!(parse_price("price", raw).is_err());
-        }
-        assert!(execute_allowed_tool(&Ok(CallToolRequestParams::new(TOOL_NAME))).is_err());
-        let unknown = CallToolRequestParams::new("place_order").with_arguments(arguments(200));
-        assert!(execute_allowed_tool(&Ok(unknown)).is_err());
-        assert!(execute_allowed_tool(&Err(ErrorData::invalid_params("broken", None))).is_err());
-    }
-}
+mod tests;

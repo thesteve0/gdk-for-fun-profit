@@ -1,39 +1,47 @@
-// Lesson 14
-use crate::REPOSITORY_ROOT;
-use serde_json::Value;
-use std::{env, path::PathBuf};
-pub(super) const DEFAULT_PROVIDER_CONFIG: &str = "custom_aa_llama_qwen3_6-35b.json";
-pub(super) fn provider_config_path() -> anyhow::Result<PathBuf> {
-    let mut arguments = env::args_os();
-    let _program = arguments.next();
-    let path = match (arguments.next(), arguments.next()) {
-        (Some(path), None) => PathBuf::from(path),
-        (None, None) => PathBuf::from(REPOSITORY_ROOT).join(DEFAULT_PROVIDER_CONFIG),
-        _ => return Err(anyhow::anyhow!("Usage: cargo run -- [provider.json]")),
-    };
-    Ok(path)
+//! Callable provider support, kept separate from agent execution.
+//!
+//! Provider definitions are trusted configuration: they choose endpoints and may
+//! configure credential-fetching commands. The base binary does not load them.
+
+use oi_kit_provider_types::{base::Provider, model::ModelConfig};
+use oi_kit_providers::declarative::{deserialize_provider_config, from_json, EnvKeyResolver};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub const DEFAULT_PROVIDER_CONFIG: &str = "custom_aa_llama_qwen3_6-35b.json";
+
+/// Resolve the supplied default independently of the caller's working directory.
+pub fn default_provider_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(DEFAULT_PROVIDER_CONFIG)
 }
 
-pub(super) fn first_configured_model(config: &Value) -> anyhow::Result<String> {
-    let models = match config.get("models").and_then(Value::as_array) {
-        Some(models) => models,
-        None => {
-            return Err(anyhow::anyhow!(
-                "provider JSON declares no configured models"
-            ))
-        }
-    };
-    let first = match models.first() {
-        Some(first) => first,
-        None => {
-            return Err(anyhow::anyhow!(
-                "provider JSON declares no configured models"
-            ))
-        }
-    };
-    let name = match first.get("name").and_then(Value::as_str) {
-        Some(name) => name,
-        None => return Err(anyhow::anyhow!("first configured model has no name")),
-    };
-    Ok(name.to_owned())
+/// Load dotenv before constructing a provider and choose its first declared model.
+///
+/// Construction does not request model discovery or inference. The caller owns
+/// whether and when to make requests; this is a library parameter, not a base CLI.
+pub fn load_provider(config_path: &Path) -> anyhow::Result<(Box<dyn Provider>, ModelConfig)> {
+    dotenvy::dotenv().ok();
+    let provider_json = fs::read_to_string(config_path)?;
+    provider_from_json(&provider_json)
 }
+
+fn provider_from_json(provider_json: &str) -> anyhow::Result<(Box<dyn Provider>, ModelConfig)> {
+    // Let the pinned SDK validate its own declarative configuration schema.
+    let config = deserialize_provider_config(provider_json)?;
+    let first_model = match config.models.first() {
+        Some(model) => model,
+        None => {
+            return Err(anyhow::anyhow!(
+                "provider JSON declares no configured models"
+            ))
+        }
+    };
+    let model = ModelConfig::new(&first_model.name);
+    let provider = from_json(provider_json, None, EnvKeyResolver::new())?;
+    Ok((provider, model))
+}
+
+#[cfg(test)]
+mod tests;
