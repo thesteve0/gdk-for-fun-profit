@@ -71,5 +71,7 @@ pub fn print_error(text: &str) {
     eprintln!("{}", styled(text, TextStyle::Error, enabled));
 }
 
+pub mod demo;
+
 #[cfg(test)]
 mod tests;

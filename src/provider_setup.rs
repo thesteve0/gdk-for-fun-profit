@@ -27,6 +27,29 @@ pub fn load_provider(config_path: &Path) -> anyhow::Result<(Box<dyn Provider>, M
     provider_from_json(&provider_json)
 }
 
+/// D1 startup uses only the existing default, with no declarative overrides
+/// that could supersede the application's output-token setting in alpha.15.
+pub fn load_demo_provider() -> anyhow::Result<(Box<dyn Provider>, ModelConfig)> {
+    dotenvy::dotenv().ok();
+    let provider_json = fs::read_to_string(default_provider_path())?;
+    demo_provider_from_json(&provider_json)
+}
+
+fn demo_provider_from_json(
+    provider_json: &str,
+) -> anyhow::Result<(Box<dyn Provider>, ModelConfig)> {
+    let config = deserialize_provider_config(provider_json)?;
+    if config
+        .models
+        .first()
+        .and_then(|model| model.request_params.as_ref())
+        .is_some_and(|params| !params.is_empty())
+    {
+        anyhow::bail!("D1 does not accept declarative model request_params overrides");
+    }
+    provider_from_json(provider_json)
+}
+
 fn provider_from_json(provider_json: &str) -> anyhow::Result<(Box<dyn Provider>, ModelConfig)> {
     // Let the pinned SDK validate its own declarative configuration schema.
     let config = deserialize_provider_config(provider_json)?;
