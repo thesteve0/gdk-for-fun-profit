@@ -3,6 +3,7 @@
 
 pub mod agent_loop;
 pub mod calculator;
+pub mod demo;
 pub mod display_control;
 pub mod provider_setup;
 mod response_stream;

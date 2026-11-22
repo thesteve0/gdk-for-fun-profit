@@ -1,6 +1,7 @@
 use day_trader_tutor::{
     agent_loop::{run_demo, StopReason},
-    display_control::{demo, print_error},
+    demo,
+    display_control::print_error,
     provider_setup::load_demo_provider,
 };
 use std::process::ExitCode;

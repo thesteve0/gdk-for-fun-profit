@@ -10,7 +10,7 @@ The running example will be an **educational day-trading learning partner** with
 
 `d1-loop` builds on the shared `base` foundation. D1 uses oi-kit provider streaming, messages, and tool types inside a **conventional bounded loop owned by this application**. It does not use `oi-kit-agent`. D2 is a planned sibling comparison using the SDK state machine, not an implemented feature or the next addition to D1.
 
-The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`. This pass is limited to D1, not a full application migration. No commits, tags, pushes, additional branches, or further legacy copies are authorized.
+The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`. This pass is limited to D1, not a full application migration. The user has authorized local D1 checkpoint/refactor commits, an additive shared display-control rename on `base`, and rebasing unpublished D1 commits onto that updated foundation. No tags, pushes, additional branches, or further legacy copies are authorized.
 
 D1 retains the foundation's checked exact-decimal calculator, allowlisted adapter/schema and argument validation, callable provider setup, and independent stdout/stderr terminal/plain-output gating. The thin `main` loads the existing default configuration, selects its first model, and handles Ctrl-C and process exit status; orchestration belongs in `agent_loop.rs`. There is no provider-file CLI override, chooser, interactive tutor, slash commands, learner-file access, retrieval, compaction, tracing, or evaluation. Tutor-specific `TerminalProse` remains deferred.
 
@@ -123,12 +123,13 @@ src/
 ├── calculator/tests.rs
 ├── provider_setup.rs       # retained default config and first-model selection
 ├── provider_setup/tests.rs
-├── display_control.rs         # retained palette and stdout/stderr gating
-└── display_control/
-    ├── tests.rs
-    ├── demo.rs             # D1 display, not orchestration
-    └── demo/tests.rs
+├── display_control.rs      # shared palette and stdout/stderr gating
+├── display_control/tests.rs
+├── demo.rs                 # D1 display, not orchestration
+└── demo/tests.rs
 ```
+
+`display_control.rs` contains reusable terminal controls; `demo.rs` renders the D1 transcript using those controls. Neither owns model/tool orchestration.
 
 No later-layer modules should be active or scaffolded.
 

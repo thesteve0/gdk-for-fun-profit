@@ -1,9 +1,9 @@
 //! D1's display boundary: logical protocol payloads, never provider debug dumps.
 
-use super::{print_heading, print_status, print_warning};
 use crate::{
     agent_loop::{self, Event, RoundUsage, RunReport, StopReason},
     calculator,
+    display_control::{print_heading, print_status, print_warning},
     response_stream::{MAX_SDK_BYTES, MAX_STREAM_ITEMS, MAX_TEXT_BYTES},
 };
 use oi_kit_provider_types::conversation::message::{Message, MessageContentBlock, ToolRequest};
