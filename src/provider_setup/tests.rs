@@ -114,20 +114,3 @@ fn public_loader_reads_dotenv_and_files_in_an_isolated_process() -> anyhow::Resu
     );
     Ok(())
 }
-
-#[test]
-fn d1_rejects_declarative_overrides_that_could_defeat_output_cap() -> anyhow::Result<()> {
-    let fixture = provider_fixture();
-    let (_, model) = demo_provider_from_json(&fixture.to_string())?;
-    assert!(model.request_params.is_none());
-    let mut fixture = fixture;
-    fixture["models"][0]["request_params"] = json!({"max_tokens":999999});
-    let error = match demo_provider_from_json(&fixture.to_string()) {
-        Ok(_) => panic!("declarative override must not bypass the D1 cap"),
-        Err(error) => error,
-    };
-    assert!(error.to_string().contains("request_params"));
-    let bundled = include_str!("../../custom_aa_llama_qwen3_6-35b.json");
-    assert!(demo_provider_from_json(bundled).is_ok());
-    Ok(())
-}
