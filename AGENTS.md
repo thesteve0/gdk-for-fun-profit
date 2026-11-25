@@ -6,9 +6,9 @@
 
 Read `README.md` and `git status` first. Preserve unrelated staged and unstaged work. Inspect the actual checkout rather than treating past permissions or historical documentation as current authorization.
 
-The first D1 attempt was rejected **as a whole for teaching purposes**, not merely because of its entrypoint. It was removed in `9f58794` (`Remove D1 implementation and restore foundation`). The `d1-loop` branch now contains the reviewed foundation plus this guidance; no D1 implementation remains. The rejected code is recoverable in Git history, but its architecture, helpers, tests, dependencies, budgets, and runtime policies are not a template or requirements for the rebuild.
+`base` remains the shared foundation. `d2-state-machine` branches directly from updated `base` at `fa5e5c2`, not from D1. The completed D1 comparison is on `d1-loop` at `deb7f69`. An earlier D1 attempt was rejected as a whole and removed in `9f58794`; neither that rejected attempt nor historical Lesson 09 is an architecture to restore.
 
-**Current authorization: clean this guidance and supply a next-session prompt, not rebuild D1.** Leave changes unstaged and uncommitted. No staging, commits, pushes, tags, branches, history rewrites, live model calls, service operations, corpus/catalog mutations, learner-file operations, or trace exports without explicit authorization. Do not recreate removed D1 files or `TODO.md`.
+**Current authorization: the first compile-checkable D2 patch and its validation.** Pause for review before expanding it. Leave these changes unstaged and uncommitted. No further branches/worktrees, staging, commits, pushes, tags, history rewrites, live model calls, service operations, corpus/catalog mutations, learner-file operations, or trace exports without separate explicit authorization. Do not recreate D1 files or `TODO.md`.
 
 ## Teaching-first implementation principle
 
@@ -30,27 +30,37 @@ Demo/presentation code needs to:
 - Preserve necessary SDK/message correctness, tool-call/result correlation, and the validated calculator. Simplicity is not permission to fake a successful run.
 - **Resolve conflicting requirements before implementation.** Identify the specific conflict and ask; do not silently retain old machinery or discard a current explicit requirement. Earlier authorization does not make a feature permanently exempt from simplification.
 
-### How to restart D1 when authorized
+## D2 approved teaching scope
 
-First inspect the foundation, then propose the feature allowlist, a minimal `main`, loop pseudocode, and the smallest source/dependency changes. Explain any essential safeguard. **Stop for user review before implementation**, then work in small agreed steps with review checkpoints. Do not deliver another complete D1 system before the user can inspect its central flow.
+One fixed question, no stdin or interactive conversation. The application supplies the initial conversation, configured provider/model, calculator capability, and minimal in-memory session/effect integration. The SDK owns the inference/tool cycle through `StateMachine::run`; do not manually drive its steps or recreate D1's loop.
 
-For D1, the entrypoint should only initialize the required async runtime, load the configured provider/model, and await the demo, returning an ordinary `Result`. Async SDK calls require runtime plumbing, not application supervision. No bespoke timeout, signal, or exit-status handling is implied.
+Keep composition and execution visible first in `src/d2/state_machine.rs`, exported by a small `src/d2/mod.rs` and wired into `main.rs`. Main only initializes the required async runtime, loads the configured provider/model, awaits the demo, and returns an ordinary `Result`.
 
-Choose any minimal execution guard and output allocation explicitly during that review. Do not automatically restore the rejected implementation's numeric limits, timeout, receive-budget machinery, module split, or tests. If an output allocation is needed, make it generous enough for the intended demonstration rather than building recovery around an artificially tight limit.
+Use only two ordered steps: SDK `ToolOperation`, then `InferenceRunner`. Each pass starts at the top with a newly loaded session snapshot. Apply effects to the in-memory conversation before the next pass. Use the existing calculator adapter/schema; SDK dispatch owns original-ID correlation. A fixed prompt does not make model behavior deterministic.
+
+No application-level runaway guards, turn/call budgets, output-token allocations, receive budgets, timeouts, custom Ctrl-C/exit handling, retries/recovery, telemetry, usage reports, or partial-run accounting. Do not substitute SDK budget operations. No chooser, commands, tutor framework, learner memory, retrieval, compaction, tracing, evaluation, or future-demo scaffolding.
+
+The SDK requires a cancellation token and emitter. Create only that plumbing, with no custom cancellation or Drop instrumentation. Display accepted effects rather than provisional streamed events; the unused event receiver can be dropped. Use SDK `run` rather than taking over stepping/finalization. The session is one mutex-protected value, not a database or session manager.
+
+**Pinned SDK correctness boundary:** alpha.15 inference can return partial messages alongside an error and does not require successful finish evidence before yielding effects. Validate the entire inference effect batch before applying any messages: reject message errors, output-limit flags, and absent/unsuccessful finish reasons. The configured backend uses OpenAI Chat Completions `stop`/`tool_calls`. This is not an output allocation or recovery policy. The SDK retains only the latest usage snapshot; absent completion evidence must fail closed. Do not print or accumulate usage counters.
+
+Retain SDK conversation assembly, thinking/signature semantics, and distinct tool-call IDs. The SDK deduplicates repeated IDs before effects; this patch does not add raw-stream validation or ID repair. The existing provider's internal transport retries are unchanged, and no application retry is added. Without budgets/timeouts there is no guarantee of termination if the model continues requesting tools or a provider hangs.
+
+Keep the transcript question → request with ID → result with matching ID → answer. Print no reasoning, provider configuration, schemas, repeated history previews, or usage. Entry `"51.20"`, stop `"50.70"`, and named share count `200` give calculator result `$100.00`; `100` shares give `$50.00`. Never inject those results or expected calls into the running demo. Planned loss does not guarantee realized loss: fees, slippage, gaps, and execution uncertainty matter. No trade execution or personalized recommendations.
 
 ## Reviewed foundation and dependency authority
 
 - Package/bin: `day-trader-tutor`; library: `day_trader_tutor`; Rust **1.95.0** from `rust-toolchain.toml`.
-- Active `src/` contains `lib.rs`, the readiness-only `main.rs`, and shared `calculator`, `provider_setup`, and `display_control` modules with child tests. The foundation binary takes no arguments, makes no model requests, loads no provider, reads/writes no learner files, and requires no infrastructure.
+- Shared foundation modules remain `calculator`, `provider_setup`, and `display_control`, exported by `lib.rs`, with their child tests. D2 adds only `src/d2/` and minimal async main wiring. Unlike base, the D2 binary loads a provider and would make model requests; building it is not permission to run it.
 - Reuse `provider_setup::default_provider_path()` and `provider_setup::load_provider(&Path)`. The loader already loads dotenv before construction and selects the first configured model. Do not assume a D1-specific loader exists or add a provider-file CLI override unasked.
-- Reuse the calculator's checked exact-decimal arithmetic, decimal-string arguments, validation, allowlisted adapter, and schema. Do not rewrite these for D1.
+- Reuse the calculator's checked exact-decimal arithmetic, decimal-string arguments, validation, allowlisted adapter, and schema. Do not rewrite these for D2.
 - Reuse `display_control` for palette and independent stdout/stderr terminal/plain gating, including empty `NO_COLOR` and `TERM=dumb`. Keep ANSI at display boundaries, never in history or tool arguments/results. Tutor-specific prose rendering belongs to D3.
 - Preserve the existing manifest and lockfile. The two oi-kit crates, `oi-kit-provider-types` and `oi-kit-providers`, remain exactly pinned to **`0.1.0-alpha.15`**, with providers using `rustls-tls`. Keep the existing compatible RMCP resolution and foundation dependencies (`anyhow`, `dotenvy`, `rust_decimal`, `serde`, `serde_json`); no broad refresh or pin changes.
-- No direct async dependencies are currently declared. Propose only the async plumbing actually needed for an approved D1 step. Do not restore the rejected dependency additions wholesale. No direct `oi-kit-agent` until D2.
+- D2 adds exactly pinned `oi-kit-agent = "=0.1.0-alpha.15"` with `rustls-tls`, plus `async-trait`, `tokio`, and `tokio-util` for the SDK traits, async runtime, channel, and required cancellation token. Preserve existing locked versions; add only required transitive resolutions. Do not copy D1's manifest or add a direct stream utility without need.
 - Consult official oi-kit documentation **and the exact pinned SDK source** for API/behavior claims. Newer docs do not authorize migration. See README's SDK references.
-- `embedding-code/` stays a separate package, not a workspace member. Its manifest, lockfile, and workflow are outside D1 scope.
+- `embedding-code/` stays a separate package, not a workspace member. Its manifest, lockfile, and workflow are outside D2 scope.
 
-## D1 teaching objective, not a restored implementation contract
+## D1 comparison reference, not D2 implementation instructions
 
 D1 demonstrates an **application-owned loop** using oi-kit provider streams, messages, and tool types, not `oi-kit-agent`. Keep this sequence visible in `src/d1/agent_loop.rs`:
 
@@ -86,14 +96,14 @@ upstream-4a28259
 This is the intended topology, not permission to create branches. **D1 and D2 are siblings** comparing application-owned versus SDK state-machine loop ownership for the same scenario. Agree comparable behavior and safeguards so the comparison isolates that distinction. From D2 onward, each adjacent diff should introduce only its named layer and directly related assets/tests/docs.
 
 - Put demo-specific implementation under `src/dN/`, where N is the **introducing demo**, with a small `mod.rs` and child tests as needed. Keep shared foundation support at the source root. Do not scaffold future directories or introduce a generic framework.
-- D1's instructional entry is `src/d1/agent_loop.rs`; the rest of its module split needs review, not restoration from the rejected attempt.
-- When D2 is authorized, use `src/d2/state_machine.rs`. **D2 branches from base and will not inherit D1's guidance: explicitly carry the teaching-first principle and numbered-layout convention into D2's `AGENTS.md` and `README.md`.** Do not copy D1 implementation merely to establish numbering.
+- D1's instructional entry is `src/d1/agent_loop.rs` on its own branch; do not copy it into D2.
+- D2 uses `src/d2/state_machine.rs`. Both this file and README explicitly carry the teaching-first principle and introducing-demo layout. Later layers retain inherited implementation paths; do not copy D1 merely to establish numbering.
 - D3 retains inherited code under `src/d2/` and adds `src/d3/tutor.rs` and `src/d3/chooser.rs`. Later features likewise retain their introducing-demo paths rather than copying or renumbering inherited code.
 
 | Layer | Historical guide under `lessons/` at `upstream-4a28259` | Feature owner |
 | --- | --- | --- |
 | D1 | `06-deterministic-tool-response/src` | Application-owned loop and correlated deterministic tool results. |
-| D2 | `09-machine-conversation-tools/src` | Same scenario through the state machine; effects and cleanup/Drop boundaries. |
+| D2 | `09-machine-conversation-tools/src` | Same fixed scenario through the SDK state machine; in-memory effects and SDK ownership/cleanup boundaries, not a cancellation/Drop demonstration. |
 | D3 | `10-day-trading-learning-partner/src` | Tutor, chooser, interactive conversation, `/finish`, `/quit`, EOF, and tutor prose. |
 | D4 | `11-learner-memory/src` | Genuine provenance; reading consent versus explicit writes; independent default-no model-note approval. |
 | D5 | `12-specialized-retrieval/src` | Automatic retrieval and `rag/` library ownership; privacy and citation identity, not semantic proof. |
@@ -122,9 +132,9 @@ cargo build --locked
 
 Do not default to `--all-features`. Tests should protect agreed behavior and necessary correctness, not force rejected policies back into the design. Passing checks and reducing line counts do not establish teaching readability.
 
-README records the **historical foundation checkpoint** of 24 passing tests and its display checks. Those checks have not been rerun as part of this guidance cleanup. Removed D1 results do not validate this checkout or a future rebuild; report fresh evidence separately. Offline construction, health probes, and mocks are not live model integration or teaching-quality evidence.
+README records the **historical foundation checkpoint** of 24 passing tests and its display checks. Those are not D2 validation results; report fresh D2 evidence separately. Offline construction, health probes, and mocks are not live model integration or teaching-quality evidence.
 
-No live calls or service operations are authorized by this document. Ask before a D1 rehearsal against the configured tutor; do not start/restart infrastructure, modify the provider JSON or `presentation/start-infra.sh`, load a corpus, seed a catalog, or export traces. Compiling a seeder is not executing it.
+No live calls or service operations are authorized by this document. Ask before any rehearsal against the configured tutor; do not start/restart infrastructure, modify the provider JSON or `presentation/start-infra.sh`, load a corpus, seed a catalog, or export traces. Compiling a seeder is not executing it.
 
 Every temporary Cargo package needs its **own `CARGO_TARGET_DIR`** and verified compile-time manifest root; never replace the normal root executable with a temporary-package build. Later authorized rehearsals must isolate learner records and overwritten diagnostics with fresh `EVALUATION_STORAGE` names, never real learner state. Structural success is not semantic reliability, model superiority, or mastery; summaries are lossy.
 

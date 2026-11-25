@@ -6,44 +6,61 @@ The SDK is now **Open Intelligence Kit (oi-kit), formerly the Goose Development 
 
 The running example will be an **educational day-trading learning partner** with a deterministic maximum-planned-loss calculator. It does not execute trades or provide personalized financial recommendations.
 
-## Current scope: foundation only
+## Current scope: Demo 2 — SDK-owned state machine
 
-`base` contains shared support, not a complete tutor. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`. This branch remains foundation-only. The user has authorized an additive shared display-control rename and local commit on `base`; D1 runtime code stays on its own branch. Tags, pushes, additional branches, and further legacy copies remain outside this maintenance pass.
+`d2-state-machine` starts directly from reviewed `base` at `fa5e5c2`; it is a sibling comparison to `d1-loop`, not an extension of D1's implementation. `base` remains shared support, with no provider loading or model requests. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
 
-The foundation consists of:
+**Build a teaching example, not a hardened application.** First-time reader comprehension is the primary acceptance criterion: work correctly, keep the normal flow clear, propagate ordinary errors, and omit unrequested behavior. Put demo-specific code under `src/dN/`, where N is the introducing demo. Later layers retain inherited code under its original introducing-demo path rather than copying or renumbering it. Shared calculator, provider setup, and display controls remain at the source root.
 
-- `src/lib.rs` and a thin `src/main.rs`, with shared `calculator`, `provider_setup`, and `display_control` modules and their child tests.
-- The existing validated calculator rules: explicit checked exact-decimal arithmetic, an allowlisted tool adapter, argument validation, and its schema.
-- Callable provider setup that loads dotenv/configuration, chooses the first configured model, and constructs a provider. **The binary does not call it.**
-- Shared `display_control` palette and independent stdout/stderr terminal/plain-output gating. Tutor-specific `TerminalProse` rendering is deferred.
+### The ownership change
 
-**The base binary takes no arguments, makes no model requests, starts no agent, and reads or writes no learner files. It requires no running infrastructure.** It does not offer a chooser, slash commands, retrieval, compaction, tracing, or evaluation.
+Read [`src/d2/state_machine.rs`](src/d2/state_machine.rs) from the top. The application supplies one initial conversation, the configured provider/model, the existing calculator, and one real in-memory session. It composes just two SDK steps:
 
-## Build and run base
+1. `ToolOperation` handles pending calculator requests, preserving distinct request IDs in the correlated results.
+2. `InferenceRunner` receives/assembles the response and uses the updated conversation on the next inference.
 
-Run from the repository root. Install Git and Rust via rustup; [rust-toolchain.toml](rust-toolchain.toml) selects **Rust 1.95.0**, rustfmt, and Clippy. Native dependencies may also require a C/C++ toolchain, CMake, and pkg-config. Initial dependency downloads need network access; running base does not need a model server.
+`StateMachine::run` owns the cycle. Effects update the in-memory conversation before the next pass reloads its snapshot. A completed assistant answer leaves no applicable step and returns control. There is no application-written model/tool loop, manual step driver, session manager, or persistence.
+
+The fixed question uses entry `"51.20"`, stop `"50.70"`, and named `SHARE_COUNT = 200`. The validated calculator returns `$100.00`; changing the named value to `100` gives `$50.00`, then restore `200`. Those values are not injected tool calls or hardcoded model answers. This is hypothetical educational arithmetic, not execution or personalized advice. Planned loss does not guarantee realized loss: fees, slippage, gaps, and execution uncertainty matter.
+
+The display is question → request with ID → result with matching ID → answer, using shared `display_control`. Reasoning, configuration, schemas, repeated history previews, and usage reports are not printed.
+
+**alpha.15 boundary:** inference can yield partial messages with an error and does not itself require successful finish evidence. Before applying any inference messages, the effect handler rejects errors, output-limit flags, or missing/unsuccessful completion evidence. The supplied backend uses OpenAI Chat Completions `stop`/`tool_calls`. The SDK's latest usage snapshot supplies that evidence; absent evidence is rejected, not assumed successful. This neither sets an output-token allocation nor adds recovery. The SDK owns assembly and deduplicates repeated tool-call IDs; this demo does not add a second receiver or repair malformed IDs.
+
+The required cancellation token is not connected to custom handling. The required emitter has no event consumer: direct display uses accepted effects, not provisional stream events. `run` owns SDK stepping/finalization; there is no custom Drop behavior or supervision. Existing SDK/provider transport retries remain unchanged; the application adds none.
+
+No stdin, interactive conversation, commands, budgets, output allocations, timeouts, application retries, telemetry, learner files, retrieval, compaction, tracing, evaluation, or future-demo scaffolding. There is no guaranteed termination if a provider hangs or a model keeps asking for tools. Structural completion does not prove semantic correctness or model reliability.
+
+## Build Demo 2
+
+Run build checks from the repository root. [rust-toolchain.toml](rust-toolchain.toml) selects **Rust 1.95.0**, rustfmt, and Clippy. Native dependencies may require a C/C++ toolchain, CMake, and pkg-config. Initial dependency downloads need network access.
 
 ```sh
 cargo build --locked
-cargo run --locked --bin day-trader-tutor
 ```
+
+**Unlike base, the D2 binary would load the configured provider and make model requests. Do not run it as build validation; live rehearsal and service operations require separate permission.**
 
 The package and binary are `day-trader-tutor`; the library is `day_trader_tutor`.
 
-The root dependencies and lockfile were refreshed for this foundation, rather than retaining inherited locked versions:
+The foundation established the locked versions below. D2 adds the agent crate and required trait/runtime/cancellation plumbing without refreshing existing resolutions:
 
 | Direct dependency | Validated resolution |
 |---|---|
+| `oi-kit-agent` | `0.1.0-alpha.15` (exact manifest pin, `rustls-tls`) |
 | `oi-kit-provider-types` | `0.1.0-alpha.15` (exact manifest pin) |
 | `oi-kit-providers` | `0.1.0-alpha.15` (exact manifest pin, `rustls-tls`) |
 | `rmcp` | `3.11.0`, compatible with the SDK's `3.9.0` semver requirement |
 | `anyhow` | `1.0.104` |
+| `async-trait` | `0.1.92` |
 | `dotenvy` | `0.15.7` |
 | `rust_decimal` | `1.43.0` |
 | `serde` | `1.0.229` |
 | `serde_json` | `1.0.154` |
+| `tokio` | `1.54.1` |
+| `tokio-util` | `0.7.20` |
 
-`Cargo.lock` fixes the tested resolution. Non-SDK manifest requirements remain semver ranges until review settles their exact pins. There is no direct `oi-kit-agent` dependency until D2; async/HTTP libraries may still be transitive SDK dependencies.
+`Cargo.lock` fixes the tested resolution. Non-SDK manifest requirements remain semver ranges until review settles their exact pins. D2 directly adds `oi-kit-agent`, `async-trait`, `tokio`, and `tokio-util`. Agent transitive dependencies do not imply that their optional application behavior is composed into this demo.
 
 `embedding-code/` remains a separate package, not a workspace member; its manifest, lockfile, and workflow are unchanged. Its locked all-target build check passed under the selected Rust 1.95.0 toolchain, but preparation tests and corpus operations were not run.
 
@@ -62,13 +79,13 @@ upstream-4a28259
                                      └── d7-tracing
 ```
 
-All `d1`–`d7` branches are **planned**, not created by foundation work. Create a layer only when its parent is ready. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
+D1 exists on `d1-loop`; D2 is under review on `d2-state-machine`. D3–D7 remain planned. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
 
 | Owner | Contract |
 |---|---|
 | `base` | Exact-decimal money rules, allowlisted calculator/schema, argument validation, plain/terminal output boundaries, callable provider support. |
-| D1 · `d1-loop` | Explicit loop handling all response blocks, tool-call/result correlation, bounded execution. |
-| D2 · `d2-state-machine` | Same scenario through the state machine; cancellation, effects, and cleanup/Drop ordering. |
+| D1 · `d1-loop` | Application-owned loop handling response blocks and correlated calculator results. |
+| D2 · `d2-state-machine` | Same fixed scenario through SDK-owned inference/tools; in-memory effects and SDK ownership/cleanup boundaries. |
 | D3 · `d3-tutor` | Tutor persona, chooser, interactive conversation, `/finish`, `/quit`, and tutor prose rendering. |
 | D4 · `d4-memory` | Genuine-learner provenance, reading consent separate from explicit `/learned` writes, independent default-no approval for model-proposed notes. |
 | D5 · `d5-rag` | Automatic retrieval and the `rag/` library layout; privacy and citation identity checks, not semantic proof. |
@@ -91,7 +108,7 @@ Consent permits saved notes to be **read into tutor context**. An explicit `/lea
 
 ## Repository layout and retained material
 
-- `src/` — foundation library/binary, the three shared modules, and child tests. No later-layer scaffolding.
+- `src/` — foundation library/shared modules and child tests, minimal D2 binary wiring, and `src/d2/state_machine.rs` with its small module entry and focused child tests. No later-layer scaffolding.
 - `lessons/10-*/content/` through `lessons/14-*/content/` — retained teaching content needed by future runtime layers, not disposable documentation.
 - `lessons/14-agent-evaluation/` — retained rubric, scenarios, seeder source, and dataset. Foundation removes only the seeder's manifest registration; it does not delete these assets.
 - `presentation/start-infra.sh` and provider JSON — retained unchanged for later layers/reference.
@@ -99,9 +116,9 @@ Consent permits saved notes to be **read into tutor context**. An explicit `/lea
 
 Local `old/` is temporary reference only, excluded by `/old/` in `.git/info/exclude`, not `.gitignore`. Never commit or depend on it, create another legacy copy, or delete it without authorization. Use Git history for historical source.
 
-## Optional infrastructure: future layers/reference only
+## Infrastructure reference: not permission to operate services
 
-**Skip this section for base.** These are unchanged inherited operational instructions, not evidence that the foundation implements or validates the full application. Start services only when deliberately working on a layer that needs them.
+**Skip this section for base.** D2 would need only the configured tutor for a separately authorized live rehearsal. The remaining services belong to later layers/reference. These inherited operational instructions do not authorize starting, stopping, probing, or changing any service.
 
 The supplied setup needs Linux, Bash, curl, GNU coreutils, Podman, and the `llama` and `llama-server` commands. Model commands use GPU offloading; compatible hardware, sufficient memory/disk, network access for initial downloads, and registry access are required. Model sizing and GPU flags are unchanged.
 
@@ -125,7 +142,7 @@ Logs/PID files default to `/tmp/gdk-presentation-infra/`. `stop` removes the dis
 
 ### Provider and environment reference
 
-[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) retains the local endpoint `http://127.0.0.1:8080` and model `qwen3.6-35b-a3b`, without an API key requirement. The provider-support library selects the first model; **base does not load this file or offer a positional provider override**.
+[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) retains the local endpoint `http://127.0.0.1:8080` and model `qwen3.6-35b-a3b`, without an API key requirement. The provider-support library selects the first model. D2 main uses that existing loader and default path, with no provider-path CLI option. **Base does not load this file.**
 
 If a future caller needs environment configuration, copy [.env.example](.env.example) to `.env` without overwriting an existing file, then edit it. Never commit `.env` or credentials. Provider definitions are trusted configuration; review their endpoints before use.
 
@@ -151,11 +168,13 @@ cargo test --locked --all-targets
 cargo build --locked
 ```
 
-**Foundation checkpoint:** all five checks passed on Rust 1.95.0, with **24 tests passed, zero failed, zero ignored**, and no Clippy warnings. These cover exact calculator results/rejections/overflow/schema, offline provider construction, first-model selection, the public file/dotenv loader in an isolated process, and presentation/environment gating. The base has no seeder target or live-service tests.
+**D2 first-patch checkpoint (offline):** all five checks above passed on Rust 1.95.0, with **27 tests passed, zero failed, zero ignored**, and no Clippy warnings. This includes the 24 foundation tests plus three D2 tests covering fresh session snapshots and SDK tool-result correlation for two distinct IDs, whole-batch rejection before requests become executable, and final text extraction without reasoning/prior-turn text. These are focused adapter tests, not a complete inference-cycle rehearsal or live-model evidence. The binary was built but not launched; no model calls, service operations, learner-file operations, or corpus/catalog/trace operations were performed. Existing locked package versions were preserved.
+
+**Historical foundation checkpoint:** all five checks passed on Rust 1.95.0, with **24 tests passed, zero failed, zero ignored**, and no Clippy warnings. These cover exact calculator results/rejections/overflow/schema, offline provider construction, first-model selection, the public file/dotenv loader in an isolated process, and presentation/environment gating. The base has no seeder target or live-service tests.
 
 The documented base launch also passed. Separate PTY/pipe probes passed 24 combinations across the base binary and shared presentation helpers: independently terminal/redirected stdout and stderr, ordinary color, empty `NO_COLOR`, and `TERM=dumb`. The binary also ran outside the repository without loading configuration or requiring services. The provider default-path test confirms this checkout's compile-time manifest root.
 
-No agent/model requests, full inherited application migration, retrieval/compaction/trace-export validation, service startup/restart, or corpus/catalog operations were performed. Historical full-application counts are not base results. Live model integration and teaching quality remain unvalidated; compiling a seeder later will not itself create a catalog.
+That foundation checkpoint included no agent/model requests, full inherited application migration, retrieval/compaction/trace-export validation, service startup/restart, or corpus/catalog operations. Historical full-application counts are not base results. Live model integration and teaching quality remain unvalidated; compiling a seeder later will not itself create a catalog.
 
 Preparation-package checks use `--manifest-path embedding-code/Cargo.toml`; do not default to `--all-features`. Use a separate `CARGO_TARGET_DIR` for each temporary package and verify its compile-time manifest root so temporary builds cannot replace the normal root executable.
 
@@ -163,7 +182,7 @@ Keep structural correctness separate from teaching quality. Citation identity do
 
 ## SDK references
 
-[oi-kit overview](https://goose-docs.ai/docs/oi-kit), [providers](https://goose-docs.ai/docs/oi-kit/concepts/providers), and [crate reference](https://goose-docs.ai/docs/oi-kit/reference) describe the components. Verify API details against the exact pinned SDK source as well; current documentation does not authorize a dependency migration.
+[oi-kit overview](https://goose-docs.ai/docs/oi-kit), [providers](https://goose-docs.ai/docs/oi-kit/concepts/providers), and [crate reference](https://goose-docs.ai/docs/oi-kit/reference) describe the components. D2 composition and runtime boundaries were checked against the official [state-machine concepts](https://goose-docs.ai/docs/oi-kit/concepts/state-machine), [operations](https://goose-docs.ai/docs/oi-kit/concepts/operations), and [Hello World](https://goose-docs.ai/docs/oi-kit/hello-world), plus the exact [alpha.15 agent source](https://docs.rs/crate/oi-kit-agent/0.1.0-alpha.15/source/src/). Verify API details against the exact pinned SDK source as well; current documentation does not authorize a dependency migration.
 
 ## Provenance
 
