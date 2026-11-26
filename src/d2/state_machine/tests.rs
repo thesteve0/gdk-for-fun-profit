@@ -4,9 +4,9 @@ use oi_kit_provider_types::conversation::{message::MessageErrorKind, token_usage
 use serde_json::json;
 
 fn runtime() -> Result<Runtime> {
-    Ok(Runtime(Mutex::new(Session {
-        conversation: Conversation::new([Message::user().with_text("Hypothetical calculation")])?,
-    })))
+    let runtime = Runtime::default();
+    runtime.append_user("Hypothetical calculation")?;
+    Ok(runtime)
 }
 
 fn emitter() -> Emitter {
@@ -150,5 +150,97 @@ fn answer_contains_only_final_visible_text_not_reasoning_or_prior_turns() -> Res
         Message::assistant().with_thinking("Not an answer", "signature"),
     ]))
     .is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn learner_turns_keep_history_but_a_new_selection_is_empty() -> Result<()> {
+    let runtime = runtime()?;
+    let emit = emitter();
+    let initial = runtime.load(SESSION_ID).await?;
+    let welcome = Message::assistant()
+        .with_id("welcome")
+        .with_thinking("Private reasoning", "signature")
+        .with_text("What would you like to understand?");
+    runtime
+        .apply_effects(
+            &initial,
+            &mut [completion("stop"), welcome.clone().into()],
+            &emit,
+        )
+        .await?;
+
+    runtime.append_user("What is a stop order?")?;
+    let next = runtime.load(SESSION_ID).await?;
+    assert_eq!(next.conversation.len(), 3);
+    assert_eq!(next.conversation.messages()[1], welcome);
+    assert!(answer_text(&next.conversation).is_err());
+    runtime
+        .apply_effects(
+            &next,
+            &mut [
+                completion("stop"),
+                Message::assistant()
+                    .with_text("A trigger is not a fill.")
+                    .into(),
+            ],
+            &emit,
+        )
+        .await?;
+    let updated = runtime.load(SESSION_ID).await?;
+    assert_eq!(
+        answer_text(&updated.conversation)?,
+        "A trigger is not a fill."
+    );
+    assert_eq!(initial.conversation.len(), 1);
+    let fresh = Runtime::default().load(SESSION_ID).await?;
+    assert!(fresh.conversation.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn request_preparer_keeps_context_separate_and_forwards_the_calculator() -> Result<()> {
+    let runtime = Runtime::default();
+    assert!(runtime.load(SESSION_ID).await?.conversation.is_empty());
+    let prompt = Prompt("Domain-specific teaching instructions".to_owned());
+    for (index, input) in ["First learner question", "Follow-up question"]
+        .into_iter()
+        .enumerate()
+    {
+        runtime.append_user(input)?;
+        let snapshot = runtime.load(SESSION_ID).await?;
+        assert_eq!(snapshot.conversation.len(), index + 1);
+        assert_eq!(snapshot.conversation.messages()[0].role, Role::User);
+        assert_eq!(
+            snapshot.conversation.messages()[0].as_concat_text(),
+            "First learner question"
+        );
+        let prepared = prompt
+            .prepare(
+                &snapshot,
+                &snapshot.conversation,
+                InferenceInput {
+                    tools: vec![calculator::tool_definition()],
+                    ..Default::default()
+                },
+            )
+            .await?;
+        assert_eq!(
+            prepared.system_prompt,
+            "Domain-specific teaching instructions"
+        );
+        assert!(prepared.additional_messages.is_empty());
+        assert_eq!(prepared.tools.len(), 1);
+        assert_eq!(prepared.tools[0].name.as_ref(), calculator::TOOL_NAME);
+        assert!(snapshot.conversation.messages().iter().all(|message| {
+            !message
+                .as_concat_text()
+                .contains("Domain-specific teaching instructions")
+        }));
+        assert_eq!(
+            runtime.load(SESSION_ID).await?.conversation,
+            snapshot.conversation
+        );
+    }
     Ok(())
 }

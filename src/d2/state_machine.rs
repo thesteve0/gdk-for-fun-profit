@@ -1,4 +1,5 @@
 //! The SDK owns the inference/tool cycle; the application owns state and effects.
+//! Teaching-first: keep composition visible here, in its introducing-demo module.
 
 use std::sync::{Arc, Mutex};
 
@@ -26,28 +27,19 @@ use rmcp::model::{CallToolRequestParams, CallToolResult, ErrorData, Role, Tool};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-const ENTRY_PRICE: &str = "51.20";
-const STOP_PRICE: &str = "50.70";
-const SHARE_COUNT: u32 = 200;
-const SESSION_ID: &str = "demo-2";
-const SYSTEM: &str = "Explain hypothetical educational calculations, not personalized financial \
-    recommendations. You do not execute trades. Use the maximum_planned_loss tool for the \
-    arithmetic. Explain that planned loss does not guarantee realized loss: fees, slippage, \
-    gaps, and execution uncertainty matter.";
+const SESSION_ID: &str = "conversation";
 
-pub async fn run(provider: Arc<dyn Provider>, model: ModelConfig) -> Result<()> {
-    let question = format!(
-        "For a hypothetical long position with entry price ${ENTRY_PRICE}, stop price \
-         ${STOP_PRICE}, and {SHARE_COUNT} shares, what is the maximum planned loss?"
-    );
-    print_heading("Question");
-    println!("{question}");
-
-    let runtime = Runtime(Mutex::new(Session {
-        conversation: Conversation::new([Message::user().with_text(question)])?,
-    }));
+pub(crate) async fn run_turn(
+    provider: Arc<dyn Provider>,
+    model: ModelConfig,
+    runtime: &Runtime,
+    system_prompt: &str,
+    input: &str,
+) -> Result<String> {
+    runtime.append_user(input)?;
     let tools = ToolOperation::new().with_provider(Arc::new(Calculator));
-    let inference = InferenceRunner::new(provider, model).with_request_preparer(Arc::new(Prompt));
+    let inference = InferenceRunner::new(provider, model)
+        .with_request_preparer(Arc::new(Prompt(system_prompt.to_owned())));
     let cancel = CancellationToken::new();
 
     // Start at the top on each pass: pending tools, then inference with updated state.
@@ -63,12 +55,8 @@ pub async fn run(provider: Arc<dyn Provider>, model: ModelConfig) -> Result<()> 
     let (tx, rx) = mpsc::unbounded_channel();
     drop(rx);
     let emit = Emitter::new(tx, cancel);
-    let session = machine.run(&runtime, SESSION_ID, &emit).await?;
-
-    let answer = answer_text(&session.conversation)?;
-    print_heading("Answer");
-    println!("{answer}");
-    Ok(())
+    let session = machine.run(runtime, SESSION_ID, &emit).await?;
+    answer_text(&session.conversation)
 }
 
 struct Calculator;
@@ -90,7 +78,7 @@ impl ToolProvider<Session> for Calculator {
     }
 }
 
-struct Prompt;
+struct Prompt(String);
 
 #[async_trait]
 impl InferenceRequestPreparer<Session> for Prompt {
@@ -101,14 +89,14 @@ impl InferenceRequestPreparer<Session> for Prompt {
         input: InferenceInput,
     ) -> Result<PreparedInferenceRequest> {
         Ok(PreparedInferenceRequest {
-            system_prompt: SYSTEM.to_owned(),
+            system_prompt: self.0.clone(),
             tools: input.tools,
             additional_messages: Vec::new(),
         })
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Session {
     conversation: Conversation,
 }
@@ -123,8 +111,24 @@ impl MachineSession for Session {
     }
 }
 
-// One session, held only for this run. Each SDK pass loads a fresh snapshot.
-struct Runtime(Mutex<Session>);
+// One selection's conversation. Each SDK pass loads a fresh snapshot.
+#[derive(Default)]
+pub(crate) struct Runtime(Mutex<Session>);
+
+impl Runtime {
+    fn append_user(&self, input: &str) -> Result<()> {
+        let mut stored = self
+            .0
+            .lock()
+            .map_err(|_| anyhow!("session lock poisoned"))?;
+        stored.conversation.push(
+            Message::user()
+                .with_text(input)
+                .with_generated_id_if_missing(),
+        );
+        Ok(())
+    }
+}
 
 #[async_trait]
 impl SessionLoader<Session> for Runtime {
