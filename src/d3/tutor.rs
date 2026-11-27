@@ -1,41 +1,117 @@
-//! Teaching-first: the chooser and learner turns are visible here.
-//! The inherited D2 module still owns composition, not an application model/tool loop.
+//! Teaching-first: chooser, learner turns, and explicit save boundaries stay visible.
+//! D2 owns SDK execution; D4 owns memory and discussion compaction.
 
-use std::{fs, io, path::Path, sync::Arc};
+use std::{
+    fs,
+    io::{self, BufRead},
+    path::Path,
+    sync::Arc,
+};
 
 use anyhow::{ensure, Context, Result};
-use day_trader_tutor::display_control::print_heading;
-use oi_kit_provider_types::{base::Provider, model::ModelConfig};
+use day_trader_tutor::{
+    calculator,
+    display_control::{
+        print_heading, print_status, print_warning, stdout_color_enabled, styled, TextStyle,
+    },
+};
+use oi_kit_provider_types::{base::Provider, conversation::Conversation, model::ModelConfig};
+use serde_json::json;
 
-use super::chooser::{choose_lesson, read_line, LESSON_TITLE};
-use crate::d2::state_machine::{run_turn, Runtime};
+use super::chooser::{choose_conversation, read_line, ConversationChoice};
+use crate::{
+    d2::state_machine::{run_turn, Runtime},
+    d4::{
+        command::{Learned, Mode},
+        compaction, memory,
+        proposal::{self, LearningProposal},
+    },
+};
 
 const WELCOME: &str = "Welcome! What experience do you have with day-trading concepts, \
     and what would you like to understand?";
+const CONTINUE: &str = "How should we explore this topic further?";
+const DONE: &str = "Lesson saved to learnings and history cleared to start a new discussion. \
+    To load the previous learning into the discussion please start a new session and select a session with previous learnings ";
 
 pub async fn run(provider: Arc<dyn Provider>, model: ModelConfig) -> Result<()> {
-    print_heading("Day-trading learning partner");
-    println!("Education only; no personalized financial recommendations or trade execution.");
-    let mut input = io::stdin().lock();
-    while choose_lesson(&mut input)? {
-        let system_prompt = load_context()?;
-        let runtime = Runtime::default();
-        print_heading(LESSON_TITLE);
-        println!("/finish returns to the chooser with a fresh conversation; /quit exits.");
+    run_with_input(
+        provider,
+        model,
+        &mut io::stdin().lock(),
+        &memory::default_path(),
+    )
+    .await
+}
+
+async fn run_with_input(
+    provider: Arc<dyn Provider>,
+    model: ModelConfig,
+    input: &mut impl BufRead,
+    record_path: &Path,
+) -> Result<()> {
+    'selections: while let Some(choice) = choose_conversation(input)? {
+        let instructions = load_context()?;
+        let mut saved_context =
+            memory::load_context(record_path, choice == ConversationChoice::WithLearnings)?;
+        if choice == ConversationChoice::WithLearnings && saved_context.is_empty() {
+            print_status("No saved learnings yet; starting a new conversation.");
+        }
+        let mut runtime = Runtime::default();
+        let mut approved_notes = Vec::<LearningProposal>::new();
 
         // Display only: neither a learner message nor model context.
-        print_tutor(WELCOME);
+        print_tutor(WELCOME, &instructions, &saved_context, &runtime)?;
 
         loop {
-            let Some(line) = read_line(&mut input, "Learner > ")? else {
+            let Some(line) = read_line(input, "Learner > ")? else {
                 return Ok(());
             };
             let text = match reply_action(&line) {
-                Reply::Finish => break,
+                Reply::Finish => break, // Dropping this selection clears all of its context.
                 Reply::Quit => return Ok(()),
                 Reply::Empty => continue,
+                Reply::Learned(command) => {
+                    if runtime.conversation()?.is_empty() {
+                        print_warning("Discuss something before using /learned.");
+                        print_context_size(&instructions, &saved_context, &runtime)?;
+                        continue;
+                    }
+                    let summary = compaction::summarize(
+                        provider.clone(),
+                        model.clone(),
+                        &runtime,
+                        &saved_context,
+                        command.concept,
+                        &approved_notes,
+                    )
+                    .await?;
+                    let entry = summary.record_entry(command.concept, &approved_notes)?;
+
+                    // This is the sole persistence path. No context is cleared before success.
+                    if !memory::append(record_path, &entry)? {
+                        print_status("That learning is already saved; discussion unchanged.");
+                        print_context_size(&instructions, &saved_context, &runtime)?;
+                        continue;
+                    }
+                    approved_notes.clear();
+                    match command.mode {
+                        Mode::Continue => {
+                            runtime.clear_history()?;
+                            saved_context = summary.context();
+                            print_tutor(CONTINUE, &instructions, &saved_context, &runtime)?;
+                        }
+                        Mode::Done => {
+                            runtime = Runtime::default();
+                            saved_context.clear();
+                            print_tutor(DONE, &instructions, &saved_context, &runtime)?;
+                        }
+                    }
+                    continue;
+                }
                 Reply::Message(text) => text,
             };
+            let system_prompt = format!("{instructions}\n\n{saved_context}");
             let answer = run_turn(
                 provider.clone(),
                 model.clone(),
@@ -44,7 +120,31 @@ pub async fn run(provider: Arc<dyn Provider>, model: ModelConfig) -> Result<()> 
                 text,
             )
             .await?;
-            print_tutor(&answer);
+            print_tutor(&answer, &instructions, &saved_context, &runtime)?;
+
+            // A local yes queues a proposal; only a later /learned can save it.
+            for note in runtime.proposals()? {
+                if approved_notes.contains(&note) {
+                    continue;
+                }
+                print_heading("Learning proposal (not saved)");
+                println!(
+                    "{}: {}\nLearner quotation: {}",
+                    note.category.heading(),
+                    note.note,
+                    note.learner_quote
+                );
+                let Some(answer) = read_line(input, "Include in your next /learned? [y/N] > ")?
+                else {
+                    return Ok(());
+                };
+                match answer.trim() {
+                    "/quit" => return Ok(()),
+                    "/finish" => continue 'selections,
+                    _ if proposal::approved(&answer) => approved_notes.push(note),
+                    _ => {}
+                }
+            }
         }
     }
     Ok(())
@@ -70,6 +170,7 @@ enum Reply<'a> {
     Finish,
     Quit,
     Empty,
+    Learned(Learned<'a>),
     Message(&'a str),
 }
 
@@ -78,13 +179,53 @@ fn reply_action(input: &str) -> Reply<'_> {
         "/finish" => Reply::Finish,
         "/quit" => Reply::Quit,
         "" => Reply::Empty,
-        _ => Reply::Message(input),
+        _ => match Learned::parse(input) {
+            Some(command) => Reply::Learned(command),
+            None => Reply::Message(input),
+        },
     }
 }
 
-fn print_tutor(answer: &str) {
+fn print_tutor(
+    answer: &str,
+    instructions: &str,
+    saved_context: &str,
+    runtime: &Runtime,
+) -> Result<()> {
     print_heading("Tutor");
     println!("{}", render_prose(answer));
+    print_context_size(instructions, saved_context, runtime)
+}
+
+fn print_context_size(instructions: &str, saved_context: &str, runtime: &Runtime) -> Result<()> {
+    let system_prompt = format!("{instructions}\n\n{saved_context}");
+    let tokens = approximate_context_tokens(&system_prompt, &runtime.conversation()?);
+    println!("{}", render_context_size(tokens, stdout_color_enabled()));
+    Ok(())
+}
+
+fn approximate_context_tokens(system_prompt: &str, conversation: &Conversation) -> usize {
+    let messages = conversation
+        .agent_visible_messages()
+        .into_iter()
+        .map(|message| json!({"role": message.role, "content": message.content}))
+        .collect::<Vec<_>>();
+    let context = json!({
+        "system": system_prompt,
+        "messages": messages,
+        "tools": [calculator::tool_definition(), proposal::tool_definition()],
+    });
+    // A local teaching estimate, not a tokenizer or provider-reported usage.
+    // Count current model context only, not the separate provenance ledger.
+    context.to_string().chars().count().div_ceil(4)
+}
+
+fn render_context_size(tokens: usize, color: bool) -> String {
+    styled(
+        &format!("Approx. context: ~{tokens} tokens"),
+        TextStyle::Magenta,
+        color,
+    )
 }
 
 // Completed-answer presentation only, not a Markdown parser or a history rewrite.

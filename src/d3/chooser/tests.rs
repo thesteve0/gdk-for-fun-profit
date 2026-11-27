@@ -2,11 +2,21 @@ use super::*;
 use std::io::Cursor;
 
 #[test]
-fn chooser_reprompts_until_selection_quit_or_eof() -> io::Result<()> {
-    assert!(choose_lesson(&mut Cursor::new("\n2\nq\n 1 \r\n"))?);
-    assert!(!choose_lesson(&mut Cursor::new(" /quit \n"))?);
-    assert!(!choose_lesson(&mut Cursor::new(""))?);
-    assert!(!choose_lesson(&mut Cursor::new("not a choice\n"))?);
+fn chooser_reprompts_and_requires_explicit_saved_learning_selection() -> io::Result<()> {
+    assert_eq!(
+        choose_conversation(&mut Cursor::new("\n3\nq\n 1 \r\n"))?,
+        Some(ConversationChoice::Fresh)
+    );
+    assert_eq!(
+        choose_conversation(&mut Cursor::new(" 2 \n"))?,
+        Some(ConversationChoice::WithLearnings)
+    );
+    assert_eq!(choose_conversation(&mut Cursor::new(" /quit \n"))?, None);
+    assert_eq!(choose_conversation(&mut Cursor::new(""))?, None);
+    assert_eq!(
+        choose_conversation(&mut Cursor::new("not a choice\n"))?,
+        None
+    );
     Ok(())
 }
 

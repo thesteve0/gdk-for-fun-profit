@@ -2,6 +2,7 @@ use day_trader_tutor::provider_setup::{default_provider_path, load_provider};
 
 mod d2;
 mod d3;
+mod d4;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {

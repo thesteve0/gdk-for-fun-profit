@@ -6,36 +6,55 @@ The SDK is now **Open Intelligence Kit (oi-kit), formerly the Goose Development 
 
 The running example will be an **educational day-trading learning partner** with a deterministic maximum-planned-loss calculator. It does not execute trades or provide personalized financial recommendations.
 
-## Current scope: Demo 3 — domain-specific chat tutor
+## Current scope: Demo 4 — learner memory and discussion compaction
 
-`d3-tutor` descends from reviewed D2 at `c47d4f3`. D2 started directly from `base` at `fa5e5c2`, not D1; the two remain sibling comparisons. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
+The first expanded D4 patch is under review on `d4-memory`, created at completed D3 `88f1603` on `d3-tutor`, whose direct parent is reviewed D2 `c47d4f3`. D2 started directly from `base` at `fa5e5c2`, not D1; the two remain sibling comparisons. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
 
 **Build a teaching example, not a hardened application.** First-time reader comprehension is the primary acceptance criterion: work correctly, keep the normal flow clear, propagate ordinary errors, and omit unrequested behavior. Put demo-specific code under `src/dN/`, where N is the introducing demo. Later layers retain inherited code under its original introducing-demo path rather than copying or renumbering it. Shared calculator, provider setup, and display controls remain at the source root.
 
-D3 is a standalone first step from reusable chat machinery to a domain-specific application: a day-trading tutor persona, behavioral guidance, conversation continuity, and an explicitly limited calculator capability. It establishes the baseline for later domain-specific layers. D3 supplies no educational reference material; reference knowledge will come with the later RAG demo. Behavioral instructions are not evidence that an answer is source-grounded.
+D3 established the tutor persona, behavioral guidance, conversation continuity, and limited calculator capability. D4 adds consent-based reading, explicit saving, genuine-learner provenance, and command-driven discussion compaction. Educational reference knowledge remains future D5 RAG work; behavioral instructions are not factual reference material.
+
+**Authorization covers this first D4 patch and the five root checks only.** Leave changes unstaged and uncommitted. No further branches/worktrees, staging, commits, pushes, tags, history rewrites, live model calls, real learner-record access, service operations, corpus/catalog mutations, or trace exports without separate permission. D4 adds no dependencies or pin changes.
 
 ### The tutor flow
 
-Read [`src/d3/tutor.rs`](src/d3/tutor.rs) for the application flow and [`src/d3/chooser.rs`](src/d3/chooser.rs) for line input. There is one lesson: **Getting started in day trading**. Select `1`, or use `/quit` or EOF to exit. No raw-terminal or arrow-key interface is needed.
+Read [`src/d3/tutor.rs`](src/d3/tutor.rs) for the application flow and [`src/d3/chooser.rs`](src/d3/chooser.rs) for ordinary line input. The topic remains **Getting started in day trading**. The chooser offers two conversations: `1` without saved learnings, or `2` with saved learnings. Choosing `2` is explicit read consent, once per selection; a missing or empty record produces a short notice and starts fresh. Choosing `1` does not read saved learnings into context.
 
-Selection creates an empty in-memory conversation and displays a local welcome asking about experience and learning goals. This prose is display-only: it is never sent to the model or stored in history. The first model request occurs only after a genuine, nonblank learner message. Blank lines and application controls do not trigger inference. The tutor follows the learner's questions rather than a required sequence or topic whitelist.
+Both choices start with empty conversation history and a local welcome asking about experience and goals. The welcome is display-only, never a model message or history entry. No model request occurs before genuine nonblank learner input; `/learned` can request a summary only after discussion. Blank input and other controls do not request inference. The tutor follows learner questions, not a required curriculum or topic whitelist.
 
-The application reads two concise Markdown files in `src/d3/` once per selection: [tutor contract](src/d3/tutor-contract.md) and [teaching guidance](src/d3/getting-started-guidance.md). They ground how the tutor behaves: scope, tone, pacing, uncertainty, and capability limits. They form system context, not learner messages, and must remain available relative to this package's manifest root. The educational reference-material file has been removed from D3; expected calculator answers and fabricated calls/results are never supplied to force success.
+The application reads the [tutor contract](src/d3/tutor-contract.md) and [teaching guidance](src/d3/getting-started-guidance.md) once per selection from `src/d3/`, relative to the package's manifest root. They remain behavioral system instructions, including through compaction. D3's educational reference-material file remains removed; expected calculator answers and fabricated calls/results are never injected.
 
-- `/finish` returns to the chooser. Selecting again starts a fresh conversation with no previous learner history.
-- `/quit` and EOF exit from the input prompts. Blank conversation lines are ignored; invalid chooser input is reprompted.
-- Only exact commands, after trimming surrounding whitespace, are controls. Other conversation text stays ordinary text.
-- Commands are read between completed turns; they do not interrupt an active model request.
+- `/finish` clears the selection's context and returns to the chooser without saving anything new.
+- `/quit` and EOF exit without saving anything new. Invalid chooser input is reprompted.
+- Controls are exact trimmed commands, with the documented optional arguments for `/learned`; other text remains ordinary learner input.
+- Commands are read between turns, not during an active model request. There is no raw-terminal, arrow-key, or custom Ctrl-C interface.
 
-The only executable capability is the existing `maximum_planned_loss` calculator. Conceptual questions do not require calculation; numerical hypothetical planned-loss questions should use it, asking for missing inputs instead of inventing them. This is education, not trade execution or personalized financial advice. Planned loss does not guarantee realized loss: fees, slippage, gaps, and execution uncertainty matter. Prompt instructions guide the tutor but cannot guarantee that a model follows them.
+The existing `maximum_planned_loss` calculator remains the only calculation capability; the added proposal tool is pure and cannot persist data. Conceptual questions need no calculation. Hypothetical planned-loss calculations use validated inputs, asking for missing values rather than inventing them. There is no trade execution or personalized financial recommendation. Planned loss does not guarantee realized loss: fees, slippage, gaps, and execution uncertainty matter.
 
-D3 renders completed visible answers as simple prose, hiding common heading, paired asterisk-emphasis, and backtick delimiters. This is not a general Markdown/table renderer. The renderer leaves arithmetic and stored/provider text untouched and reuses `display_control` for terminal/plain styling. Accepted tool requests and results retain their matching IDs. Reasoning, configuration, schemas, repeated history previews, and usage reports are not printed.
+Completed visible answers use D3's small heading/emphasis/backtick prose formatter and `display_control`, not a general Markdown framework. Arithmetic and raw stored/provider text remain unchanged. Accepted tool requests/results retain matching IDs; reasoning, configuration, schemas, repeated history previews, and usage reports are not printed.
+
+Each tutor reply ends with a purple `Approx. context: ~1250 tokens`-style footer, including the display-only welcome and the `/learned` follow-ups. It estimates current context after the reply: behavioral instructions, loaded learnings or the current summary, agent-visible history (including tool traffic), and tool definitions. The simple heuristic divides the character count of a JSON representation by four, rounding up; it is not a model-specific tokenizer, exact wire accounting, or provider-reported usage. Separate learner-provenance storage and local display text are excluded. The footer is never added to history, saved learnings, or model requests. It honors the existing plain-output rules for redirected output, `NO_COLOR`, and `TERM=dumb`; compaction and clearing are reflected immediately, with instructions and tools still counted.
+
+### Saving and continuing a discussion
+
+[`src/d4/command.rs`](src/d4/command.rs) defines `/learned [concept]`, equivalent to `/learned continue [concept]`; the concept is optional. **Only `/learned` writes new learnings.** After discussion, it requests a summary and appends a Markdown entry:
+
+- **Continue:** after a successful append, replace current history and saved context with the new summary while retaining behavioral instructions. The local prompt is exactly “How should we explore this topic further?” This works even after choice `1`; it does not reload saved records.
+- **Done:** `/learned done [concept]` appends, then clears discussion history, saved context, original-learner provenance, and pending approvals. It displays the approved local follow-up and stays in the same learner loop, not the chooser. To reload saved learnings, use `/finish` and choose `2`.
+
+A duplicate entry leaves the discussion unchanged. No context is cleared before saving succeeds. Neither `/finish` nor exit implicitly saves.
+
+[`src/d4/proposal.rs`](src/d4/proposal.rs) defines a pure, strict-schema proposal with category, note, and an exact quotation from genuine learner input, including the first reply in the current selection. After the tutor answer, each proposal receives independent default-no local approval: only `y` or `yes` (case-insensitive) queues it for a later `/learned`. Approval itself never saves. Original learner statements remain outside model context across continue-compaction to validate provenance; done or a new selection clears them.
+
+[`src/d4/compaction.rs`](src/d4/compaction.rs) filters summary input to genuine learner messages and visible tutor prose, with prior context and approved notes labeled separately as data. Raw tool traffic, thinking, and application-generated input are not learner testimony. Summary generation uses an isolated SDK run with no tools and the same whole-batch completion validation. Its strict result requires summary text and exact source quotations validated against original learner statements. Summaries are lossy; quotation matching establishes provenance, not the accuracy of generated prose.
+
+[`src/d4/memory.rs`](src/d4/memory.rs) appends to the ignored root `learner-record.md`. Reading saved learnings into model context requires choice `2`; local storage inspection for validation and duplicate detection during an explicit append is separate and never reloads that record into context. Appends preserve existing text and permissions, create a private new file on Unix, and reject symlinks, nonregular files, and invalid UTF-8. Small Markdown comment markers delimit complete entries for exact duplicate detection, not concept-name matching. Removing an entry's markers by hand removes its duplicate identity. Ordinary errors propagate. There are no record-size, field-length, or provenance-ledger caps, and no promise that model context remains finite.
 
 ### The inherited SDK ownership boundary
 
-[`src/d2/state_machine.rs`](src/d2/state_machine.rs) still shows the composition first. D3 retains one mutex-protected conversation across learner turns; a new selection creates a new value, not a session manager. Each turn appends a user message and composes just two SDK steps:
+[`src/d2/state_machine.rs`](src/d2/state_machine.rs) still shows the composition first. D4 retains one mutex-protected conversation across learner turns, with original learner statements tracked separately for provenance; a new selection creates a new value, not a session manager. Each turn appends a user message and composes just two SDK steps:
 
-1. `ToolOperation` handles pending calculator requests, preserving distinct request IDs in correlated results.
+1. `ToolOperation` handles pending calculator and pure proposal requests, preserving distinct request IDs in correlated results.
 2. `InferenceRunner` receives/assembles the response and uses the updated conversation on the next inference.
 
 `StateMachine::run` owns the entire inference/tool cycle and finalization. Effects update the conversation before the next pass reloads its snapshot. A completed assistant answer returns control to the D3 input loop. That loop accepts learner turns; it is not an application-written inference/tool loop.
@@ -44,9 +63,9 @@ D3 renders completed visible answers as simple prose, hiding common heading, pai
 
 The required cancellation token is not connected to custom handling. The required emitter has no event consumer: direct display uses accepted effects, not provisional stream events. Existing SDK/provider transport retries remain unchanged; the application adds none.
 
-No application budgets, output allocations, timeouts, custom Ctrl-C/exit machinery, retries/recovery, telemetry, learner files, retrieval, compaction, tracing, evaluation, or future-demo scaffolding. There is no guaranteed termination if a provider hangs or a model keeps asking for tools. Conversation history can eventually exceed the provider's context capacity; ordinary errors propagate rather than triggering a recovery policy. Structural completion does not prove semantic correctness or model reliability.
+No application budgets, output allocations, timeouts, custom Ctrl-C/exit machinery, retries/recovery, telemetry, retrieval, tracing, evaluation runtime, or future-demo frameworks. There is no guaranteed termination if a provider hangs or a model keeps asking for tools. Conversation history can eventually exceed the provider's context capacity; ordinary errors propagate rather than triggering a recovery policy. Structural completion does not prove semantic correctness or model reliability.
 
-## Build Demo 3
+## Build Demo 4
 
 Run build checks from the repository root. [rust-toolchain.toml](rust-toolchain.toml) selects **Rust 1.95.0**, rustfmt, and Clippy. Native dependencies may require a C/C++ toolchain, CMake, and pkg-config. Initial dependency downloads need network access.
 
@@ -54,7 +73,7 @@ Run build checks from the repository root. [rust-toolchain.toml](rust-toolchain.
 cargo build --locked
 ```
 
-**Unlike base, the D3 binary loads the configured provider at launch and can make model requests after learner input. Selection and the display-only welcome do not request inference. Do not run it as build validation; live rehearsal and service operations require separate permission.**
+**Unlike base, the D4 binary loads the configured provider at launch and can make model requests after learner input. Selection and the display-only welcome do not request inference. Do not run it as build validation; live rehearsal and service operations require separate permission.**
 
 The package and binary are `day-trader-tutor`; the library is `day_trader_tutor`.
 
@@ -75,7 +94,7 @@ The foundation established the locked versions below. D2 adds the agent crate an
 | `tokio` | `1.54.1` |
 | `tokio-util` | `0.7.20` |
 
-`Cargo.lock` fixes the tested resolution. Non-SDK manifest requirements remain semver ranges until review settles their exact pins. D2 directly adds `oi-kit-agent`, `async-trait`, `tokio`, and `tokio-util`. Agent transitive dependencies do not imply that their optional application behavior is composed into this demo.
+`Cargo.lock` fixes the tested resolution. Non-SDK manifest requirements remain semver ranges until review settles their exact pins. D2 directly added `oi-kit-agent`, `async-trait`, `tokio`, and `tokio-util`; D4 changes neither dependencies nor pins. Agent transitive dependencies do not imply that their optional application behavior is composed into this demo.
 
 `embedding-code/` remains a separate package, not a workspace member; its manifest, lockfile, and workflow are unchanged. Its locked all-target build check passed under the selected Rust 1.95.0 toolchain, but preparation tests and corpus operations were not run.
 
@@ -90,11 +109,10 @@ upstream-4a28259
                  └── d3-tutor
                       └── d4-memory
                            └── d5-rag
-                                └── d6-compaction
-                                     └── d7-tracing
+                                └── d7-tracing
 ```
 
-D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. The first D3 patch on `d3-tutor` is under review; D4–D7 remain planned. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
+D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 is complete** at `88f1603` on `d3-tutor`, including a user-reported manual rehearsal. The first expanded D4 patch is under review; D5 and D7 remain planned. The dedicated D6 compaction demo is retired: compaction now belongs to D4. Existing later names are retained until separately decided. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
 
 | Owner | Contract |
 |---|---|
@@ -102,29 +120,29 @@ D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. The f
 | D1 · `d1-loop` | Application-owned loop handling response blocks and correlated calculator results. |
 | D2 · `d2-state-machine` | Same fixed scenario through SDK-owned inference/tools; in-memory effects and SDK ownership/cleanup boundaries. |
 | D3 · `d3-tutor` | Tutor persona, chooser, interactive conversation, `/finish`, `/quit`, and tutor prose rendering. |
-| D4 · `d4-memory` | Genuine-learner provenance, reading consent separate from explicit `/learned` writes, independent default-no approval for model-proposed notes. |
+| D4 · `d4-memory` | Learner memory and discussion compaction; consent-based reading, explicit `/learned` saving, provenance, independent default-no proposal approval. |
 | D5 · `d5-rag` | Automatic retrieval and the `rag/` library layout; privacy and citation identity checks, not semantic proof. |
-| D6 · `d6-compaction` | Context compaction, authoritative state versus lossy summaries; establish `learning/` before D7 when needed. |
 | D7 · `d7-tracing` | Tracing/evaluation isolation and restoration of the dataset seeder's manifest registration. |
 
 Historical lesson sources are guides, not drop-in implementations. In particular, D1 uses Lesson 06 as a guide while retaining validated fixes from `84264ee`. [AGENTS.md](AGENTS.md) records source paths and branch discipline.
 
-### Commands return with their owning layers
+### Command ownership
 
-There are **no slash commands in base**. Preserve these names and behavior when their owners are implemented:
+There are **no slash commands in base**. D3 and D4 own the current commands:
 
 | Owner | Command | Behavior |
 |---|---|---|
 | D3 | `/finish` | Return to the chooser; a new selection creates a fresh session. |
 | D3 | `/quit` | Exit; EOF also exits. |
-| D4 | `/learned <concept>` | Explicitly declare local completion, not mastery. Apply validation, duplicate, capacity, and storage checks before appending; request context maintenance, which may no-op. |
+| D4 | `/learned [concept]` / `/learned continue [concept]` | Summarize, append, and replace discussion context with the summary. |
+| D4 | `/learned done [concept]` | Summarize, append, and clear discussion context while staying in the learner loop. |
 
-Consent permits saved notes to be **read into tutor context**. An explicit `/learned` declaration authorizes its own append even if reading consent was declined; it does not authorize reloading that record into context. Model-proposed notes require separate, default-no local approval. Do not add commands from stale historical prose.
+Consent permits saved notes to be **read into tutor context**. An explicit `/learned` declaration authorizes its own append even if reading consent was declined; it does not authorize reloading that record into context. Model-proposed notes require separate, default-no local approval, which only queues them until `/learned`. Do not add commands from stale historical prose.
 
 ## Repository layout and retained material
 
-- `src/` — shared foundation library and child tests, inherited SDK integration under `src/d2/`, D3 tutor/chooser under `src/d3/`, and minimal async main wiring. No later-layer scaffolding.
-- `src/d3/*.md` — D3 tutor contract and behavioral teaching guidance, adapted from Lesson 10; no educational reference-material file. `lessons/11-*/content/` through `lessons/14-*/content/` remain retained for future layers, not disposable documentation.
+- `src/` — shared foundation library and child tests, inherited SDK integration under `src/d2/`, D3 tutor/chooser under `src/d3/`, D4 commands/memory/proposals/compaction under `src/d4/`, and minimal async main wiring. No future-layer scaffolding.
+- `src/d3/*.md` — D3 tutor contract and behavioral teaching guidance, adapted from Lesson 10; no educational reference-material file. `lessons/11-*/content/` through `lessons/14-*/content/` remain historical guides, not disposable documentation or files to migrate wholesale. Lesson 13 assets remain untouched despite retirement of the dedicated D6 demo.
 - `lessons/14-agent-evaluation/` — retained rubric, scenarios, seeder source, and dataset. Foundation removes only the seeder's manifest registration; it does not delete these assets.
 - `presentation/start-infra.sh` and provider JSON — retained unchanged for later layers/reference.
 - `embedding-code/` — separate preparation package and corpus/retrieval documentation.
@@ -169,7 +187,7 @@ The inherited infrastructure uses a preloaded corpus; normal startup does not re
 
 Verify access and redistribution rights before using or sharing books, excerpts, or corpus images. Learner records, diagnostics, and traces can also contain private material. Ignore rules are not access controls. Never commit these artifacts, credentials, or `.env`.
 
-When learner storage and evaluation return, use fresh `EVALUATION_STORAGE` names for each rehearsal: inherited storage isolates both notes and overwritten diagnostics under `.evaluation/sessions/<name>/`. Reusing a name reuses its record and replaces its diagnostics. Never test against real learner state. Later runtime layers also need their retained content available; a standalone copied binary is not necessarily a complete installation.
+Real learner records remain untouched. Any future rehearsal needs separate permission and an explicitly isolated storage path. D4 defaults to root `learner-record.md`; it does not implement `EVALUATION_STORAGE`. Fresh `EVALUATION_STORAGE` names belong to later evaluation work when supported, not this runtime. Never rehearse against real learner state. Later runtime layers also need their retained content available; a standalone copied binary is not necessarily a complete installation.
 
 ## Validation
 
@@ -183,7 +201,11 @@ cargo test --locked --all-targets
 cargo build --locked
 ```
 
-**D3 current checkpoint (offline):** all five root checks above passed on Rust 1.95.0, with **34 tests passed, zero failed, zero ignored**, and no Clippy warnings. These comprise 24 foundation tests, five D2 boundary tests, and five D3 input/context/prose tests. The updated request-preparer test checks that fresh history starts with the first genuine learner message. The context test compares the loaded system text with exactly the tutor contract and teaching guidance, excluding the display-only welcome, reference material, and worked calculator answers. SDK batch rejection, tool-result correlation, and history/reset tests still pass. Validation built the binary but did not launch it or perform live model calls, service operations, learner-file operations, or corpus/catalog/trace operations. The manifest and lockfile are unchanged from D2. These focused offline checks are not a complete interactive inference-cycle rehearsal, live integration evidence, or teaching-quality evidence.
+**D4 context-display follow-up (offline):** all five root checks above passed on Rust 1.95.0, with **81 tests passed, zero failed or ignored**, and no Clippy warnings. Four additional focused tests cover the character-based estimate, inclusion/exclusion of context components, compaction/reset behavior, purple/plain rendering, and keeping local replies/footers out of history and provenance. The existing continue/save test also checks that the footer never enters model requests or saved learnings. No dependencies or pins changed. The demo was built but not launched; no live model calls, real learner-record access, or service operations occurred.
+
+**Historical D4 first expanded patch (offline):** all five root checks above passed on Rust 1.95.0: formatting, locked all-target check, locked all-target Clippy with no warnings, locked all-target tests, and locked build. **77 tests passed, zero failed, zero ignored:** 24 foundation, nine D2 integration/boundary, 13 D3 input/context/flow, and 31 D4 command/storage/proposal/compaction tests. Scripted in-process providers exercise the SDK tool cycle and isolated summary completion without network calls. Coverage includes first-reply provenance, declined-read/explicit-write separation, independent default-no proposal approval, continue/done context boundaries, fresh selections, exact-entry duplicates, filtered visible prose, and failed/incomplete responses. Storage tests use disposable fixtures only. The manifest, lockfile, and pins remain unchanged. The demo binary was built but not launched; no live model calls, real learner-record access, service operations, or corpus/catalog/trace operations occurred. These are offline structural checks, not a live D4 rehearsal or teaching-quality evidence. D3 completion and its user-reported manual rehearsal remain separate historical evidence.
+
+**Historical D3 checkpoint (offline):** all five root checks above passed on Rust 1.95.0, with **34 tests passed, zero failed, zero ignored**, and no Clippy warnings. These comprise 24 foundation tests, five D2 boundary tests, and five D3 input/context/prose tests. The updated request-preparer test checks that fresh history starts with the first genuine learner message. The context test compares the loaded system text with exactly the tutor contract and teaching guidance, excluding the display-only welcome, reference material, and worked calculator answers. SDK batch rejection, tool-result correlation, and history/reset tests still pass. Validation built the binary but did not launch it or perform live model calls, service operations, learner-file operations, or corpus/catalog/trace operations. The manifest and lockfile are unchanged from D2. These focused offline checks are not a complete interactive inference-cycle rehearsal, live integration evidence, or teaching-quality evidence.
 
 **D2 first-patch checkpoint (offline):** all five checks above passed on Rust 1.95.0, with **27 tests passed, zero failed, zero ignored**, and no Clippy warnings. This includes the 24 foundation tests plus three D2 tests covering fresh session snapshots and SDK tool-result correlation for two distinct IDs, whole-batch rejection before requests become executable, and final text extraction without reasoning/prior-turn text. These are focused adapter tests, not a complete inference-cycle rehearsal or live-model evidence. The binary was built but not launched; no model calls, service operations, learner-file operations, or corpus/catalog/trace operations were performed. Existing locked package versions were preserved.
 
@@ -191,11 +213,11 @@ cargo build --locked
 
 The documented base launch also passed. Separate PTY/pipe probes passed 24 combinations across the base binary and shared presentation helpers: independently terminal/redirected stdout and stderr, ordinary color, empty `NO_COLOR`, and `TERM=dumb`. The binary also ran outside the repository without loading configuration or requiring services. The provider default-path test confirms this checkout's compile-time manifest root.
 
-That foundation checkpoint included no agent/model requests, full inherited application migration, retrieval/compaction/trace-export validation, service startup/restart, or corpus/catalog operations. Historical full-application counts are not base results. Live model integration and teaching quality remain unvalidated; compiling a seeder later will not itself create a catalog.
+That foundation checkpoint included no agent/model requests, full inherited application migration, retrieval/compaction/trace-export validation, service startup/restart, or corpus/catalog operations. Historical full-application counts are not base results. That foundation checkpoint did not validate live model integration or teaching quality; compiling a seeder later will not itself create a catalog.
 
 Preparation-package checks use `--manifest-path embedding-code/Cargo.toml`; do not default to `--all-features`. Use a separate `CARGO_TARGET_DIR` for each temporary package and verify its compile-time manifest root so temporary builds cannot replace the normal root executable.
 
-Keep structural correctness separate from teaching quality. Citation identity does not prove semantic support; summaries are lossy; neither a tutor explanation nor a learner declaration proves mastery.
+Keep structural correctness separate from teaching quality. Citation identity does not prove semantic support; summaries are lossy.
 
 ## SDK references
 

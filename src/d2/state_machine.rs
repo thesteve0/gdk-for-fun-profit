@@ -27,6 +27,8 @@ use rmcp::model::{CallToolRequestParams, CallToolResult, ErrorData, Role, Tool};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+use crate::d4::proposal::{self, LearningProposal};
+
 const SESSION_ID: &str = "conversation";
 
 pub(crate) async fn run_turn(
@@ -37,7 +39,17 @@ pub(crate) async fn run_turn(
     input: &str,
 ) -> Result<String> {
     runtime.append_user(input)?;
-    let tools = ToolOperation::new().with_provider(Arc::new(Calculator));
+    let tools = ToolOperation::new().with_provider(Arc::new(Capabilities));
+    run_machine(provider, model, runtime, system_prompt, tools).await
+}
+
+async fn run_machine(
+    provider: Arc<dyn Provider>,
+    model: ModelConfig,
+    runtime: &Runtime,
+    system_prompt: &str,
+    tools: ToolOperation<Session>,
+) -> Result<String> {
     let inference = InferenceRunner::new(provider, model)
         .with_request_preparer(Arc::new(Prompt(system_prompt.to_owned())));
     let cancel = CancellationToken::new();
@@ -59,21 +71,54 @@ pub(crate) async fn run_turn(
     answer_text(&session.conversation)
 }
 
-struct Calculator;
+// D4 summaries use the same completion checks, but no executable capabilities.
+// This generated input never enters the learner's conversation or provenance.
+pub(crate) async fn complete_text(
+    provider: Arc<dyn Provider>,
+    model: ModelConfig,
+    system_prompt: &str,
+    input: &str,
+) -> Result<String> {
+    let runtime = Runtime(Mutex::new(Session {
+        conversation: Conversation::new_unvalidated([Message::user().with_text(input)]),
+        ..Default::default()
+    }));
+    run_machine(
+        provider,
+        model,
+        &runtime,
+        system_prompt,
+        ToolOperation::new(),
+    )
+    .await
+}
+
+struct Capabilities;
 
 #[async_trait]
-impl ToolProvider<Session> for Calculator {
+impl ToolProvider<Session> for Capabilities {
     async fn tools(&self, _session: &Session) -> Result<Vec<Tool>> {
-        Ok(vec![calculator::tool_definition()])
+        Ok(vec![
+            calculator::tool_definition(),
+            proposal::tool_definition(),
+        ])
     }
 
     async fn call(
         &self,
-        _session: &Session,
+        session: &Session,
         _request_id: &str,
         call: CallToolRequestParams,
         _emit: &Emitter,
     ) -> Result<CallToolResult, ErrorData> {
+        if call.name == proposal::TOOL_NAME {
+            let genuine = session
+                .learner_messages
+                .iter()
+                .map(Message::as_concat_text)
+                .collect::<Vec<_>>();
+            return proposal::prepare(call, &genuine);
+        }
         calculator::execute_allowed_tool(&Ok(call))
     }
 }
@@ -99,6 +144,8 @@ impl InferenceRequestPreparer<Session> for Prompt {
 #[derive(Clone, Default)]
 struct Session {
     conversation: Conversation,
+    // Only append_user registers provenance; roles alone are insufficient.
+    learner_messages: Vec<Message>,
 }
 
 impl MachineSession for Session {
@@ -121,11 +168,51 @@ impl Runtime {
             .0
             .lock()
             .map_err(|_| anyhow!("session lock poisoned"))?;
-        stored.conversation.push(
-            Message::user()
-                .with_text(input)
-                .with_generated_id_if_missing(),
-        );
+        let message = Message::user()
+            .with_text(input)
+            .with_generated_id_if_missing();
+        stored.learner_messages.push(message.clone());
+        stored.conversation.push(message);
+        Ok(())
+    }
+
+    pub(crate) fn conversation(&self) -> Result<Conversation> {
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| anyhow!("session lock poisoned"))?
+            .conversation
+            .clone())
+    }
+
+    pub(crate) fn learner_messages(&self) -> Result<Vec<Message>> {
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| anyhow!("session lock poisoned"))?
+            .learner_messages
+            .clone())
+    }
+
+    pub(crate) fn proposals(&self) -> Result<Vec<LearningProposal>> {
+        let stored = self
+            .0
+            .lock()
+            .map_err(|_| anyhow!("session lock poisoned"))?;
+        let genuine = stored
+            .learner_messages
+            .iter()
+            .map(Message::as_concat_text)
+            .collect::<Vec<_>>();
+        proposal::completed_proposals(&stored.conversation, &genuine)
+    }
+
+    pub(crate) fn clear_history(&self) -> Result<()> {
+        // Keep original learner statements outside model context for provenance.
+        self.0
+            .lock()
+            .map_err(|_| anyhow!("session lock poisoned"))?
+            .conversation = Conversation::default();
         Ok(())
     }
 }
