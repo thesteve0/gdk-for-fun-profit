@@ -5,13 +5,25 @@ fn only_exact_commands_are_application_controls() {
     assert_eq!(reply_action(" /finish "), Reply::Finish);
     assert_eq!(reply_action("/quit"), Reply::Quit);
     assert_eq!(reply_action(" \t"), Reply::Empty);
+    for text in ["Explain /finish to me", "  What is a stop?  "] {
+        assert_eq!(reply_action(text), Reply::Message(text));
+    }
+}
+
+#[test]
+fn unknown_command_like_input_is_rejected_locally() {
     for text in [
-        "Explain /finish to me",
         "/help",
         "/finish later",
-        "  What is a stop?  ",
+        "/quit now",
+        "/learnedness",
+        "\\finish",
+        " \\finish ",
+        " /unknown ",
+        "/",
+        "\\",
     ] {
-        assert_eq!(reply_action(text), Reply::Message(text));
+        assert_eq!(reply_action(text), Reply::UnknownCommand);
     }
 }
 
@@ -92,7 +104,9 @@ fn proposed(quote: &str) -> (Message, Option<&'static str>) {
 async fn chooser_welcome_blank_controls_and_early_learned_never_infer_or_write() -> Result<()> {
     let fixture = Fixture::new(Some("EXISTING_FIXTURE_LEARNING"));
     let provider = Arc::new(StubProvider::new(vec![]));
-    let mut input = Cursor::new("\n1\n\n/learned\n/learned done\n/finish\n2\n/quit\n");
+    let mut input = Cursor::new(
+        "\n1\n\n/help\n\\finish\n/finish later\n/learned\n/learned done\n/finish\n2\n/quit\n",
+    );
     run_with_input(
         provider.clone(),
         ModelConfig::new("offline-fixture"),
@@ -201,7 +215,7 @@ async fn done_clears_context_and_provenance_stays_in_loop_and_requires_reselecti
         answer("New explanation."),
         answer("Reloaded explanation."),
     ]));
-    let mut input = Cursor::new("2\nFIRST_DISCUSSION\n/learned done Risk\nSECOND_DISCUSSION\n/finish\n2\nRELOAD_QUESTION\n/quit\n");
+    let mut input = Cursor::new("2\nFIRST_DISCUSSION\n/learned done Risk\n\\finish\n/help\nSECOND_DISCUSSION\n/finish\n2\nRELOAD_QUESTION\n/quit\n");
     run_with_input(
         provider.clone(),
         ModelConfig::new("offline-fixture"),

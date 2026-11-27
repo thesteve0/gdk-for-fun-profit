@@ -8,13 +8,13 @@ The running example will be an **educational day-trading learning partner** with
 
 ## Current scope: Demo 4 — learner memory and discussion compaction
 
-The first expanded D4 patch is under review on `d4-memory`, created at completed D3 `88f1603` on `d3-tutor`, whose direct parent is reviewed D2 `c47d4f3`. D2 started directly from `base` at `fa5e5c2`, not D1; the two remain sibling comparisons. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
+**D4 is complete on `d4-memory`, as confirmed by the user**, including learner memory, discussion compaction, and the purple approximate-context footer. It builds directly on completed D3 `88f1603` on `d3-tutor`, whose direct parent is reviewed D2 `c47d4f3`. D2 started directly from `base` at `fa5e5c2`, not D1; the two remain sibling comparisons. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
 
 **Build a teaching example, not a hardened application.** First-time reader comprehension is the primary acceptance criterion: work correctly, keep the normal flow clear, propagate ordinary errors, and omit unrequested behavior. Put demo-specific code under `src/dN/`, where N is the introducing demo. Later layers retain inherited code under its original introducing-demo path rather than copying or renumbering it. Shared calculator, provider setup, and display controls remain at the source root.
 
 D3 established the tutor persona, behavioral guidance, conversation continuity, and limited calculator capability. D4 adds consent-based reading, explicit saving, genuine-learner provenance, and command-driven discussion compaction. Educational reference knowledge remains future D5 RAG work; behavioral instructions are not factual reference material.
 
-**Authorization covers this first D4 patch and the five root checks only.** Leave changes unstaged and uncommitted. No further branches/worktrees, staging, commits, pushes, tags, history rewrites, live model calls, real learner-record access, service operations, corpus/catalog mutations, or trace exports without separate permission. D4 adds no dependencies or pin changes.
+**D4 is accepted; the user owns the remaining D4 commit and push.** Leave these documentation changes unstaged and uncommitted. D5 starts in a separate discussion with read-only design review; after explicit plan and branch-preparation approval, that discussion creates `d5-rag` directly from the verified final D4 tip, not from D3 or `main`. Do not create the D5 branch as part of this completion handoff. No other branches/worktrees, staging, commits, pushes, tags, history rewrites, live model calls, real learner-record access, service operations, corpus/catalog mutations, or trace exports without separate permission. D4 added no dependencies or pin changes.
 
 ### The tutor flow
 
@@ -26,7 +26,7 @@ The application reads the [tutor contract](src/d3/tutor-contract.md) and [teachi
 
 - `/finish` clears the selection's context and returns to the chooser without saving anything new.
 - `/quit` and EOF exit without saving anything new. Invalid chooser input is reprompted.
-- Controls are exact trimmed commands, with the documented optional arguments for `/learned`; other text remains ordinary learner input.
+- Controls are exact trimmed commands, with the documented optional arguments for `/learned`. Unrecognized input beginning with `/` or `\` after trimming is rejected locally with a warning: no model request, history/provenance entry, or save. Commands are not autocorrected; other text remains ordinary learner input.
 - Commands are read between turns, not during an active model request. There is no raw-terminal, arrow-key, or custom Ctrl-C interface.
 
 The existing `maximum_planned_loss` calculator remains the only calculation capability; the added proposal tool is pure and cannot persist data. Conceptual questions need no calculation. Hypothetical planned-loss calculations use validated inputs, asking for missing values rather than inventing them. There is no trade execution or personalized financial recommendation. Planned loss does not guarantee realized loss: fees, slippage, gaps, and execution uncertainty matter.
@@ -112,7 +112,7 @@ upstream-4a28259
                                 └── d7-tracing
 ```
 
-D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 is complete** at `88f1603` on `d3-tutor`, including a user-reported manual rehearsal. The first expanded D4 patch is under review; D5 and D7 remain planned. The dedicated D6 compaction demo is retired: compaction now belongs to D4. Existing later names are retained until separately decided. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
+D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 is complete** at `88f1603` on `d3-tutor`, including a user-reported manual rehearsal. **D4 is complete on `d4-memory`, as confirmed by the user**; D5 and D7 remain planned. Verify the final user-committed D4 tip before preparing `d5-rag` in the next discussion. The dedicated D6 compaction demo is retired: compaction now belongs to D4. Existing later names are retained until separately decided. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
 
 | Owner | Contract |
 |---|---|
@@ -200,6 +200,8 @@ cargo clippy --locked --all-targets
 cargo test --locked --all-targets
 cargo build --locked
 ```
+
+**D4 completion:** the user has confirmed D4 complete. This acceptance is separate from the recorded offline checks below; no additional live/manual D4 rehearsal or new validation run is claimed by this completion update.
 
 **D4 context-display follow-up (offline):** all five root checks above passed on Rust 1.95.0, with **81 tests passed, zero failed or ignored**, and no Clippy warnings. Four additional focused tests cover the character-based estimate, inclusion/exclusion of context components, compaction/reset behavior, purple/plain rendering, and keeping local replies/footers out of history and provenance. The existing continue/save test also checks that the footer never enters model requests or saved learnings. No dependencies or pins changed. The demo was built but not launched; no live model calls, real learner-record access, or service operations occurred.
 

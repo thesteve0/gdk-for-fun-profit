@@ -71,6 +71,12 @@ async fn run_with_input(
                 Reply::Finish => break, // Dropping this selection clears all of its context.
                 Reply::Quit => return Ok(()),
                 Reply::Empty => continue,
+                Reply::UnknownCommand => {
+                    print_warning(
+                        "Unknown command. Use /learned, /finish, or /quit with a forward slash.",
+                    );
+                    continue;
+                }
                 Reply::Learned(command) => {
                     if runtime.conversation()?.is_empty() {
                         print_warning("Discuss something before using /learned.");
@@ -170,6 +176,7 @@ enum Reply<'a> {
     Finish,
     Quit,
     Empty,
+    UnknownCommand,
     Learned(Learned<'a>),
     Message(&'a str),
 }
@@ -179,8 +186,9 @@ fn reply_action(input: &str) -> Reply<'_> {
         "/finish" => Reply::Finish,
         "/quit" => Reply::Quit,
         "" => Reply::Empty,
-        _ => match Learned::parse(input) {
+        text => match Learned::parse(text) {
             Some(command) => Reply::Learned(command),
+            None if text.starts_with(['/', '\\']) => Reply::UnknownCommand,
             None => Reply::Message(input),
         },
     }
