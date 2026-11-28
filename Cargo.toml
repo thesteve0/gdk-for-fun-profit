@@ -13,9 +13,11 @@ dotenvy = "0.15.7"
 oi-kit-agent = { version = "=0.1.0-alpha.15", default-features = false, features = ["rustls-tls"] }
 oi-kit-provider-types = "=0.1.0-alpha.15"
 oi-kit-providers = { version = "=0.1.0-alpha.15", default-features = false, features = ["rustls-tls"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 rmcp = { version = "3.11.0", default-features = false }
 rust_decimal = "1.43.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tokio = { version = "1.54.1", default-features = false, features = ["rt", "macros", "sync", "net", "time"] }
 tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
+tokio-postgres = { version = "0.7.18", features = ["with-serde_json-1"] }

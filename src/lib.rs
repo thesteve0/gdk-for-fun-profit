@@ -1,8 +1,9 @@
 //! Shared support for the day-trading tutor demos.
 //!
-//! These modules supply a calculator, provider construction, and terminal styling.
-//! They do not start an agent, call a model, or manage learner state.
+//! Calculator, provider construction, terminal styling, and reference retrieval.
+//! Importing these modules does not start services or read learner state.
 
 pub mod calculator;
 pub mod display_control;
 pub mod provider_setup;
+pub mod rag;

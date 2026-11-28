@@ -1,5 +1,5 @@
 //! Teaching-first: chooser, learner turns, and explicit save boundaries stay visible.
-//! D2 owns SDK execution; D4 owns memory and discussion compaction.
+//! D2 owns SDK execution; D4 owns saving/compaction; D5 supplies per-turn reference data.
 
 use std::{
     fs,
@@ -9,6 +9,7 @@ use std::{
 };
 
 use anyhow::{ensure, Context, Result};
+use day_trader_tutor::rag::{retrieval, Passage};
 use day_trader_tutor::{
     calculator,
     display_control::{
@@ -26,6 +27,7 @@ use crate::{
         compaction, memory,
         proposal::{self, LearningProposal},
     },
+    d5::Grounding,
 };
 
 const WELCOME: &str = "Welcome! What experience do you have with day-trading concepts, \
@@ -40,15 +42,17 @@ pub async fn run(provider: Arc<dyn Provider>, model: ModelConfig) -> Result<()> 
         model,
         &mut io::stdin().lock(),
         &memory::default_path(),
+        retrieval::search,
     )
     .await
 }
 
-async fn run_with_input(
+pub(crate) async fn run_with_input(
     provider: Arc<dyn Provider>,
     model: ModelConfig,
     input: &mut impl BufRead,
     record_path: &Path,
+    mut retrieve: impl AsyncFnMut(&str) -> Result<Vec<Passage>>,
 ) -> Result<()> {
     'selections: while let Some(choice) = choose_conversation(input)? {
         let instructions = load_context()?;
@@ -59,9 +63,15 @@ async fn run_with_input(
         }
         let mut runtime = Runtime::default();
         let mut approved_notes = Vec::<LearningProposal>::new();
+        let mut grounding = Grounding::default();
 
         // Display only: neither a learner message nor model context.
-        print_tutor(WELCOME, &instructions, &saved_context, &runtime)?;
+        print_tutor(
+            WELCOME,
+            &grounding.prompt(&instructions, &saved_context),
+            "",
+            &runtime,
+        )?;
 
         loop {
             let Some(line) = read_line(input, "Learner > ")? else {
@@ -80,7 +90,10 @@ async fn run_with_input(
                 Reply::Learned(command) => {
                     if runtime.conversation()?.is_empty() {
                         print_warning("Discuss something before using /learned.");
-                        print_context_size(&instructions, &saved_context, &runtime)?;
+                        print_context_size(
+                            &grounding.prompt(&instructions, &saved_context),
+                            &runtime,
+                        )?;
                         continue;
                     }
                     let summary = compaction::summarize(
@@ -97,7 +110,10 @@ async fn run_with_input(
                     // This is the sole persistence path. No context is cleared before success.
                     if !memory::append(record_path, &entry)? {
                         print_status("That learning is already saved; discussion unchanged.");
-                        print_context_size(&instructions, &saved_context, &runtime)?;
+                        print_context_size(
+                            &grounding.prompt(&instructions, &saved_context),
+                            &runtime,
+                        )?;
                         continue;
                     }
                     approved_notes.clear();
@@ -105,19 +121,34 @@ async fn run_with_input(
                         Mode::Continue => {
                             runtime.clear_history()?;
                             saved_context = summary.context();
-                            print_tutor(CONTINUE, &instructions, &saved_context, &runtime)?;
+                            grounding.clear_active();
+                            print_tutor(
+                                CONTINUE,
+                                &grounding.prompt(&instructions, &saved_context),
+                                "",
+                                &runtime,
+                            )?;
                         }
                         Mode::Done => {
                             runtime = Runtime::default();
                             saved_context.clear();
-                            print_tutor(DONE, &instructions, &saved_context, &runtime)?;
+                            grounding = Grounding::default();
+                            print_tutor(
+                                DONE,
+                                &grounding.prompt(&instructions, &saved_context),
+                                "",
+                                &runtime,
+                            )?;
                         }
                     }
                     continue;
                 }
                 Reply::Message(text) => text,
             };
-            let system_prompt = format!("{instructions}\n\n{saved_context}");
+            // Only genuine learner text reaches retrieval; private context is never the query.
+            let passages = retrieve(text.trim()).await?;
+            grounding.replace(passages);
+            let system_prompt = grounding.prompt(&instructions, &saved_context);
             let answer = run_turn(
                 provider.clone(),
                 model.clone(),
@@ -126,7 +157,9 @@ async fn run_with_input(
                 text,
             )
             .await?;
-            print_tutor(&answer, &instructions, &saved_context, &runtime)?;
+            // Check every numbered citation before any final-answer prose is displayed.
+            let footnotes = grounding.footnotes(&answer)?;
+            print_tutor(&answer, &system_prompt, &footnotes, &runtime)?;
 
             // A local yes queues a proposal; only a later /learned can save it.
             for note in runtime.proposals()? {
@@ -196,23 +229,28 @@ fn reply_action(input: &str) -> Reply<'_> {
 
 fn print_tutor(
     answer: &str,
-    instructions: &str,
-    saved_context: &str,
+    system_prompt: &str,
+    footnotes: &str,
     runtime: &Runtime,
 ) -> Result<()> {
     print_heading("Tutor");
     println!("{}", render_prose(answer));
-    print_context_size(instructions, saved_context, runtime)
+    if !footnotes.is_empty() {
+        println!("\n{footnotes}");
+    }
+    print_context_size(system_prompt, runtime)
 }
 
-fn print_context_size(instructions: &str, saved_context: &str, runtime: &Runtime) -> Result<()> {
-    let system_prompt = format!("{instructions}\n\n{saved_context}");
-    let tokens = approximate_context_tokens(&system_prompt, &runtime.conversation()?);
+fn print_context_size(system_prompt: &str, runtime: &Runtime) -> Result<()> {
+    let tokens = approximate_context_tokens(system_prompt, &runtime.conversation()?);
     println!("{}", render_context_size(tokens, stdout_color_enabled()));
     Ok(())
 }
 
-fn approximate_context_tokens(system_prompt: &str, conversation: &Conversation) -> usize {
+pub(crate) fn approximate_context_tokens(
+    system_prompt: &str,
+    conversation: &Conversation,
+) -> usize {
     let messages = conversation
         .agent_visible_messages()
         .into_iter()

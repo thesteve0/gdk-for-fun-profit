@@ -6,15 +6,15 @@ The SDK is now **Open Intelligence Kit (oi-kit), formerly the Goose Development 
 
 The running example will be an **educational day-trading learning partner** with a deterministic maximum-planned-loss calculator. It does not execute trades or provide personalized financial recommendations.
 
-## Current scope: Demo 4 — learner memory and discussion compaction
+## Current scope: Demo 5 — automatic reference retrieval
 
-**D4 is complete on `d4-memory`, as confirmed by the user**, including learner memory, discussion compaction, and the purple approximate-context footer. It builds directly on completed D3 `88f1603` on `d3-tutor`, whose direct parent is reviewed D2 `c47d4f3`. D2 started directly from `base` at `fa5e5c2`, not D1; the two remain sibling comparisons. The adapted full application remains available at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
+**D5 is implemented and offline-validated on `d5-rag`; live integration and user review remain pending**, created directly from the verified clean final D4 tip `4eaf052`. Local `d4-memory` and stored `origin/d4-memory` matched that tip without fetching. D4 is user-confirmed complete, including memory, compaction, and the purple approximate-context footer; its final chain is `4eaf052` → `f527d8f` → completed D3 `88f1603` → reviewed D2 `c47d4f3` → `base` `fa5e5c2`. D1 and D2 remain sibling comparisons. The adapted full application remains at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
 
 **Build a teaching example, not a hardened application.** First-time reader comprehension is the primary acceptance criterion: work correctly, keep the normal flow clear, propagate ordinary errors, and omit unrequested behavior. Put demo-specific code under `src/dN/`, where N is the introducing demo. Later layers retain inherited code under its original introducing-demo path rather than copying or renumbering it. Shared calculator, provider setup, and display controls remain at the source root.
 
-D3 established the tutor persona, behavioral guidance, conversation continuity, and limited calculator capability. D4 adds consent-based reading, explicit saving, genuine-learner provenance, and command-driven discussion compaction. Educational reference knowledge remains future D5 RAG work; behavioral instructions are not factual reference material.
+D3 established the tutor persona, behavioral guidance, conversation continuity, and limited calculator capability. D4 added consent-based reading, explicit saving, genuine-learner provenance, and command-driven discussion compaction. D5 adds automatic retrieval of educational references before each genuine learner turn; behavioral instructions remain distinct from factual reference data.
 
-**D4 is accepted; the user owns the remaining D4 commit and push.** Leave these documentation changes unstaged and uncommitted. D5 starts in a separate discussion with read-only design review; after explicit plan and branch-preparation approval, that discussion creates `d5-rag` directly from the verified final D4 tip, not from D3 or `main`. Do not create the D5 branch as part of this completion handoff. No other branches/worktrees, staging, commits, pushes, tags, history rewrites, live model calls, real learner-record access, service operations, corpus/catalog mutations, or trace exports without separate permission. D4 added no dependencies or pin changes.
+The approved D5 scope is reusable retrieval/citation code under `src/rag/`, binary orchestration under `src/d5/`, and narrow integration in the inherited tutor and its contract. D2/D4 production algorithms remain unchanged. Leave changes unstaged and uncommitted. No further branches/worktrees, commits, pushes, tags, history rewrites, live model calls, real learner-record access, service operations, corpus/catalog mutations, or trace exports are authorized. D7 remains planned; D5 completion and teaching rehearsal are not claimed.
 
 ### The tutor flow
 
@@ -33,7 +33,7 @@ The existing `maximum_planned_loss` calculator remains the only calculation capa
 
 Completed visible answers use D3's small heading/emphasis/backtick prose formatter and `display_control`, not a general Markdown framework. Arithmetic and raw stored/provider text remain unchanged. Accepted tool requests/results retain matching IDs; reasoning, configuration, schemas, repeated history previews, and usage reports are not printed.
 
-Each tutor reply ends with a purple `Approx. context: ~1250 tokens`-style footer, including the display-only welcome and the `/learned` follow-ups. It estimates current context after the reply: behavioral instructions, loaded learnings or the current summary, agent-visible history (including tool traffic), and tool definitions. The simple heuristic divides the character count of a JSON representation by four, rounding up; it is not a model-specific tokenizer, exact wire accounting, or provider-reported usage. Separate learner-provenance storage and local display text are excluded. The footer is never added to history, saved learnings, or model requests. It honors the existing plain-output rules for redirected output, `NO_COLOR`, and `TERM=dumb`; compaction and clearing are reflected immediately, with instructions and tools still counted.
+Each tutor reply ends with a purple `Approx. context: ~1250 tokens`-style footer, including the display-only welcome and the `/learned` follow-ups. It estimates current context after the reply: behavioral instructions, loaded learnings or the current summary, agent-visible history (including tool traffic), tool definitions, and in D5 the actual reference prompt. The simple heuristic divides the character count of a JSON representation by four, rounding up; it is not a model-specific tokenizer, exact wire accounting, or provider-reported usage. Separate learner-provenance storage, the metadata-only citation registry, and local display text (including terminal source footnotes) are excluded. The footer is never added to history, saved learnings, or model requests. It honors the existing plain-output rules for redirected output, `NO_COLOR`, and `TERM=dumb`; compaction and clearing are reflected immediately, with instructions and tools still counted.
 
 ### Saving and continuing a discussion
 
@@ -50,6 +50,17 @@ A duplicate entry leaves the discussion unchanged. No context is cleared before 
 
 [`src/d4/memory.rs`](src/d4/memory.rs) appends to the ignored root `learner-record.md`. Reading saved learnings into model context requires choice `2`; local storage inspection for validation and duplicate detection during an explicit append is separate and never reloads that record into context. Appends preserve existing text and permissions, create a private new file on Unix, and reject symlinks, nonregular files, and invalid UTF-8. Small Markdown comment markers delimit complete entries for exact duplicate detection, not concept-name matching. Removing an entry's markers by hand removes its duplicate identity. Ordinary errors propagate. There are no record-size, field-length, or provenance-ledger caps, and no promise that model context remains finite.
 
+### Automatic references
+
+The normal flow is **learner input → retrieve references → SDK tutor turn → validate numbered citations → display answer and source footnotes**. Reusable search and citation identity belong in `src/rag/{mod,retrieval,citations}.rs` with child tests; `src/d5/mod.rs` and child tests own binary orchestration. Small integration in `src/d3/tutor.rs` and a narrow tutor-contract edit retain the two-option chooser, empty initial history, display-only welcome, calculator, and D4 saving behavior. Retrieval is not a model-callable tool or a new command.
+
+- Search once per genuine, nonblank, noncommand learner input. The embedding query is exactly the trimmed current input plus Harrier's fixed query instruction. Never send conversation history, saved learnings, original-learner provenance, or approved notes to the embedding service. Initialize clients/configuration lazily per search, not at startup, on controls, or for `/learned` summary requests.
+- Keep PostgreSQL/pgvector and the existing active collection `harrier-llamacpp-test-511-v1`, with its matching 1024-dimensional embedding profile. Harrier defaults to local port `9999`; database address/name/role defaults match the startup container, with authentication supplied by the ignored root `.env`. Parameterized SQL orders by cosine distance using `<=>` and `text::halfvec(1024)`, takes the nearest three, then selects up to three with similarity at least `0.55`. Similarity is a selection heuristic, not confidence in an answer.
+- Check basic metadata, tokenizer/profile compatibility, preflight, and returned vectors at search time. Do not require build equality, launch a hash process, or add provenance/privilege audits. Direct HTTP uses no proxies, redirects, or retries; failures propagate as ordinary errors. No new guards, caps, timeouts, budgets, or recovery framework.
+- Supply reference passages as separately labeled JSON data, distinct from saved context and learner speech. Replace this reference prompt each turn; never put it into raw conversation history, summary input, learner provenance, or persistence. Visible tutor prose may quote or use source knowledge and can be summarized by an explicit `/learned`: this is not a promise that derived source knowledge never reaches memory.
+- Display citations as `[1]`, `[2]`, … with filename/PDF-page footnotes. The same internal chunk ID retains its number within a selection. Keep the metadata-only prior citation map through continue-compaction and label older references as earlier-turn sources. Clear active evidence only after a successful continue save; done or a new selection resets numbering and the map. A duplicate save leaves state unchanged. Citation-like numbers loaded from saved memory do not register sources.
+- Reject unknown or malformed numbered citations with an ordinary error **before displaying the final answer**, without retry. Identity checks do not prove semantic support; there is no `source:none` convention, every-passage citation enforcement, or semantic-evaluation framework. The existing purple/plain footer counts the actual reference prompt, not the metadata registry or rendered footnotes.
+
 ### The inherited SDK ownership boundary
 
 [`src/d2/state_machine.rs`](src/d2/state_machine.rs) still shows the composition first. D4 retains one mutex-protected conversation across learner turns, with original learner statements tracked separately for provenance; a new selection creates a new value, not a session manager. Each turn appends a user message and composes just two SDK steps:
@@ -63,9 +74,9 @@ A duplicate entry leaves the discussion unchanged. No context is cleared before 
 
 The required cancellation token is not connected to custom handling. The required emitter has no event consumer: direct display uses accepted effects, not provisional stream events. Existing SDK/provider transport retries remain unchanged; the application adds none.
 
-No application budgets, output allocations, timeouts, custom Ctrl-C/exit machinery, retries/recovery, telemetry, retrieval, tracing, evaluation runtime, or future-demo frameworks. There is no guaranteed termination if a provider hangs or a model keeps asking for tools. Conversation history can eventually exceed the provider's context capacity; ordinary errors propagate rather than triggering a recovery policy. Structural completion does not prove semantic correctness or model reliability.
+Beyond the approved D5 retrieval layer, there are no application budgets, output allocations, timeouts, custom Ctrl-C/exit machinery, retries/recovery, telemetry, tracing, evaluation runtime, or future-demo frameworks. There is no guaranteed termination if a provider hangs or a model keeps asking for tools. Conversation history can eventually exceed the provider's context capacity; ordinary errors propagate rather than triggering a recovery policy. Structural completion does not prove semantic correctness or model reliability.
 
-## Build Demo 4
+## Build Demo 5
 
 Run build checks from the repository root. [rust-toolchain.toml](rust-toolchain.toml) selects **Rust 1.95.0**, rustfmt, and Clippy. Native dependencies may require a C/C++ toolchain, CMake, and pkg-config. Initial dependency downloads need network access.
 
@@ -73,7 +84,7 @@ Run build checks from the repository root. [rust-toolchain.toml](rust-toolchain.
 cargo build --locked
 ```
 
-**Unlike base, the D4 binary loads the configured provider at launch and can make model requests after learner input. Selection and the display-only welcome do not request inference. Do not run it as build validation; live rehearsal and service operations require separate permission.**
+**Unlike base, the tutor binary loads the configured provider at launch and can make model requests after learner input. D5 also retrieves references on genuine learner turns; selection and the display-only welcome initiate neither retrieval nor inference. Do not run it as build validation; live rehearsal and service operations require separate permission.**
 
 The package and binary are `day-trader-tutor`; the library is `day_trader_tutor`.
 
@@ -94,7 +105,9 @@ The foundation established the locked versions below. D2 adds the agent crate an
 | `tokio` | `1.54.1` |
 | `tokio-util` | `0.7.20` |
 
-`Cargo.lock` fixes the tested resolution. Non-SDK manifest requirements remain semver ranges until review settles their exact pins. D2 directly added `oi-kit-agent`, `async-trait`, `tokio`, and `tokio-util`; D4 changes neither dependencies nor pins. Agent transitive dependencies do not imply that their optional application behavior is composed into this demo.
+`Cargo.lock` fixes the tested resolution. Non-SDK manifest requirements remain semver ranges until review settles their exact pins. D2 directly added `oi-kit-agent`, `async-trait`, `tokio`, and `tokio-util`; D4 changed neither dependencies nor pins. Agent transitive dependencies do not imply that their optional application behavior is composed into this demo.
+
+D5 adds: direct `reqwest` at the existing locked `0.13.5` resolution with `json` and default features disabled, plus direct `tokio-postgres` `0.7.18` with `with-serde_json-1`. The Rust driver choice does not change the PostgreSQL/pgvector server. Preserve SDK pins and unrelated locked resolutions; add only required transitive dependencies.
 
 `embedding-code/` remains a separate package, not a workspace member; its manifest, lockfile, and workflow are unchanged. Its locked all-target build check passed under the selected Rust 1.95.0 toolchain, but preparation tests and corpus operations were not run.
 
@@ -112,7 +125,7 @@ upstream-4a28259
                                 └── d7-tracing
 ```
 
-D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 is complete** at `88f1603` on `d3-tutor`, including a user-reported manual rehearsal. **D4 is complete on `d4-memory`, as confirmed by the user**; D5 and D7 remain planned. Verify the final user-committed D4 tip before preparing `d5-rag` in the next discussion. The dedicated D6 compaction demo is retired: compaction now belongs to D4. Existing later names are retained until separately decided. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
+D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 is complete** at `88f1603` on `d3-tutor`, including a user-reported manual rehearsal. **D4 is complete at `4eaf052` on `d4-memory`, as confirmed by the user**. D5 is implemented and offline-validated on `d5-rag`, directly from that verified tip; live integration and user review remain pending. D7 remains planned. The dedicated D6 compaction demo is retired: compaction now belongs to D4. Existing later names are retained until separately decided. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
 
 | Owner | Contract |
 |---|---|
@@ -141,7 +154,7 @@ Consent permits saved notes to be **read into tutor context**. An explicit `/lea
 
 ## Repository layout and retained material
 
-- `src/` — shared foundation library and child tests, inherited SDK integration under `src/d2/`, D3 tutor/chooser under `src/d3/`, D4 commands/memory/proposals/compaction under `src/d4/`, and minimal async main wiring. No future-layer scaffolding.
+- `src/` — shared foundation library and child tests, inherited SDK integration under `src/d2/`, tutor/chooser under `src/d3/`, memory/compaction under `src/d4/`, and minimal async main wiring. Approved D5 adds reusable retrieval/citations under `src/rag/` and binary orchestration under `src/d5/`, not future-layer scaffolding.
 - `src/d3/*.md` — D3 tutor contract and behavioral teaching guidance, adapted from Lesson 10; no educational reference-material file. `lessons/11-*/content/` through `lessons/14-*/content/` remain historical guides, not disposable documentation or files to migrate wholesale. Lesson 13 assets remain untouched despite retirement of the dedicated D6 demo.
 - `lessons/14-agent-evaluation/` — retained rubric, scenarios, seeder source, and dataset. Foundation removes only the seeder's manifest registration; it does not delete these assets.
 - `presentation/start-infra.sh` and provider JSON — retained unchanged for later layers/reference.
@@ -151,7 +164,7 @@ Local `old/` is temporary reference only, excluded by `/old/` in `.git/info/excl
 
 ## Infrastructure reference: not permission to operate services
 
-**Skip this section for base.** D2/D3 would need only the configured tutor for a separately authorized live rehearsal. The remaining services belong to later layers/reference. These inherited operational instructions do not authorize starting, stopping, probing, or changing any service.
+**Skip this section for base.** D2–D4 need only the configured tutor for a separately authorized live rehearsal; D5 also uses Harrier and PostgreSQL/pgvector. MLflow remains later-layer reference material. These inherited operational instructions do not authorize starting, stopping, probing, or changing any service.
 
 The supplied setup needs Linux, Bash, curl, GNU coreutils, Podman, and the `llama` and `llama-server` commands. Model commands use GPU offloading; compatible hardware, sufficient memory/disk, network access for initial downloads, and registry access are required. Model sizing and GPU flags are unchanged.
 
@@ -175,11 +188,22 @@ Logs/PID files default to `/tmp/gdk-presentation-infra/`. `stop` removes the dis
 
 ### Provider and environment reference
 
-[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) retains the local endpoint `http://127.0.0.1:8080` and model `qwen3.6-35b-a3b`, without an API key requirement. The provider-support library selects the first model. D3 main retains that existing loader and default path, with no provider-path CLI option. **Base does not load this file.**
+The application loads the root `.env` **before constructing the provider**, regardless of its working directory. Exported environment variables take precedence over `.env`; absent settings use the defaults below. A missing `.env` is allowed; malformed or unreadable files produce an ordinary configuration error. The loader looks beside the provider JSON; the default provider path is anchored to this package's manifest root, not the current directory. There is no provider-path CLI option.
 
-If a future caller needs environment configuration, copy [.env.example](.env.example) to `.env` without overwriting an existing file, then edit it. Never commit `.env` or credentials. Provider definitions are trusted configuration; review their endpoints before use.
+| Variable | Default / use |
+|---|---|
+| `TUTOR_URL` | Provider JSON endpoint: `http://127.0.0.1:8080` |
+| `TUTOR_MODEL` | First model in provider JSON: `qwen3.6-35b-a3b` |
+| `HARRIER_URL` | `http://127.0.0.1:9999` |
+| `RETRIEVAL_DATABASE_URL` | `host=127.0.0.1 port=55432 dbname=harrier user=retrieval_reader` |
+| `MLFLOW_TRACKING_URI` | Listed as `http://127.0.0.1:5000` in `.env.example`; **not consumed by D5** |
+| `MLFLOW_EXPERIMENT_ID` | Optional later-layer setting; **not consumed by D5** |
 
-Inherited retrieval settings such as `RETRIEVAL_DATABASE_URL`, `HARRIER_URL`, and `TUTOR_URL` belong to later layers/reference, not base startup. Their model, tokenizer, embedding-profile, and read-only database checks must return with retrieval. The inherited plaintext local reader default is not production credential storage; never reproduce it in logs, diagnostics, or traces.
+The ignored local `.env` contains the supplied demo reader connection, including its existing password. The code defaults specify PostgreSQL's address, database, and reader role only—not a password. On another checkout, copy [.env.example](.env.example) to `.env` without overwriting existing settings, then add the existing container's reader credential. Do not use an administrator connection. Never commit `.env` or credentials. No container, role, schema, or corpus changes are needed for this configuration fix.
+
+[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) remains unchanged and requires no API key. `TUTOR_URL` / `TUTOR_MODEL` are application overrides applied in memory before SDK construction; other provider settings are retained. Harrier's model and embedding profile remain fixed to the prepared collection rather than being an arbitrary model choice. MLflow is configuration for a later layer only: D5 adds no tracing, exporter, or MLflow requests.
+
+Configured endpoints and provider definitions are trusted operator settings; the retrieval client does not rewrite host configuration. Loading `.env` makes no service requests. Retrieval clients and compatibility checks remain lazy, only when searching—not during startup, chooser display, or summary requests. Never reproduce credentials in logs, diagnostics, or traces. **Historical base does not load the provider JSON.**
 
 ## Corpus, learner data, and evaluation privacy
 
@@ -201,9 +225,15 @@ cargo test --locked --all-targets
 cargo build --locked
 ```
 
+**D5 configuration follow-up (offline):** all five root checks passed on Rust 1.95.0, with **111 tests passed, zero failed or ignored** (41 library and 70 binary), and no Clippy warnings. Synthetic child-process fixtures verify `.env` lookup beside the supplied provider JSON from an unrelated working directory, environment precedence, missing/malformed/unreadable dotenv handling, tutor overrides, and PostgreSQL defaults/overrides without connections. The ignored root `.env` was created with the existing local demo settings; credentials remain out of tracked files. No dependencies, locked versions, SDK pins, provider JSON, infrastructure scripts, D2/D4 production code, or corpus/later-layer assets changed in this follow-up. The binary was built, not launched; no service requests or real learner-record access occurred. Live integration and user review remain pending.
+
+**D5 initial offline checkpoint (before the configuration follow-up):** all five root checks above passed on Rust 1.95.0, with **109 tests passed, zero failed or ignored**, and no Clippy warnings (39 library tests and 70 binary tests). All inherited tests remain; new synthetic tests cover exact current-question retrieval, controls/approvals/summary exclusion, SDK tool-cycle reuse, reference-data assembly, numbered citation checks and earlier-turn labels, empty results and ordinary failures, compaction/reset/duplicate behavior, footer accounting, and D4 provenance/write authority. Storage fixtures are disposable; no real learner records were read or written.
+
+At that initial checkpoint, D2/D4 production source, the chooser/help, calculator, provider setup/JSON, toolchain/SDK pins, preparation package, infrastructure, and later lesson assets were unchanged. All pre-existing locked package versions were preserved. The binary was built, not launched. No live model, embedding, database, health, or other runtime service requests occurred; no container, schema, role, index, corpus, catalog, or trace operations occurred. Service compatibility, live integration, semantic reliability, and teaching quality remain unvalidated. Number membership cannot distinguish a copied saved marker from a coincidentally reused current number; it is not a claim-support check. Changes remain unstaged and uncommitted for user review.
+
 **D4 completion:** the user has confirmed D4 complete. This acceptance is separate from the recorded offline checks below; no additional live/manual D4 rehearsal or new validation run is claimed by this completion update.
 
-**D4 context-display follow-up (offline):** all five root checks above passed on Rust 1.95.0, with **81 tests passed, zero failed or ignored**, and no Clippy warnings. Four additional focused tests cover the character-based estimate, inclusion/exclusion of context components, compaction/reset behavior, purple/plain rendering, and keeping local replies/footers out of history and provenance. The existing continue/save test also checks that the footer never enters model requests or saved learnings. No dependencies or pins changed. The demo was built but not launched; no live model calls, real learner-record access, or service operations occurred.
+**Historical D4 context-display follow-up (offline):** all five root checks above passed on Rust 1.95.0, with **81 tests passed, zero failed or ignored**, and no Clippy warnings. Four additional focused tests cover the character-based estimate, inclusion/exclusion of context components, compaction/reset behavior, purple/plain rendering, and keeping local replies/footers out of history and provenance. The existing continue/save test also checks that the footer never enters model requests or saved learnings. No dependencies or pins changed. The demo was built but not launched; no live model calls, real learner-record access, or service operations occurred.
 
 **Historical D4 first expanded patch (offline):** all five root checks above passed on Rust 1.95.0: formatting, locked all-target check, locked all-target Clippy with no warnings, locked all-target tests, and locked build. **77 tests passed, zero failed, zero ignored:** 24 foundation, nine D2 integration/boundary, 13 D3 input/context/flow, and 31 D4 command/storage/proposal/compaction tests. Scripted in-process providers exercise the SDK tool cycle and isolated summary completion without network calls. Coverage includes first-reply provenance, declined-read/explicit-write separation, independent default-no proposal approval, continue/done context boundaries, fresh selections, exact-entry duplicates, filtered visible prose, and failed/incomplete responses. Storage tests use disposable fixtures only. The manifest, lockfile, and pins remain unchanged. The demo binary was built but not launched; no live model calls, real learner-record access, service operations, or corpus/catalog/trace operations occurred. These are offline structural checks, not a live D4 rehearsal or teaching-quality evidence. D3 completion and its user-reported manual rehearsal remain separate historical evidence.
 

@@ -483,3 +483,20 @@ async fn local_reply_and_context_footer_never_enter_history_or_provenance() -> R
     assert!(!serde_json::to_string(&runtime.conversation()?)?.contains("Approx. context:"));
     Ok(())
 }
+
+// Existing D3/D4 tests remain offline; D5 tests supply synthetic reference passages explicitly.
+async fn run_with_input(
+    provider: Arc<dyn Provider>,
+    model: ModelConfig,
+    input: &mut impl BufRead,
+    record_path: &Path,
+) -> Result<()> {
+    super::run_with_input(
+        provider,
+        model,
+        input,
+        record_path,
+        async |_question: &str| Ok(Vec::new()),
+    )
+    .await
+}
