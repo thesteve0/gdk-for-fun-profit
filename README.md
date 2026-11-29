@@ -6,15 +6,15 @@ The SDK is now **Open Intelligence Kit (oi-kit), formerly the Goose Development 
 
 The running example will be an **educational day-trading learning partner** with a deterministic maximum-planned-loss calculator. It does not execute trades or provide personalized financial recommendations.
 
-## Current scope: Demo 5 — automatic reference retrieval
+## Completed Demo 5 — automatic reference retrieval
 
-**D5 is implemented and offline-validated on `d5-rag`; live integration and user review remain pending**, created directly from the verified clean final D4 tip `4eaf052`. Local `d4-memory` and stored `origin/d4-memory` matched that tip without fetching. D4 is user-confirmed complete, including memory, compaction, and the purple approximate-context footer; its final chain is `4eaf052` → `f527d8f` → completed D3 `88f1603` → reviewed D2 `c47d4f3` → `base` `fa5e5c2`. D1 and D2 remain sibling comparisons. The adapted full application remains at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
+**D5 is complete at `8ad3e97` on `d5-rag`.** The user reports that everything is working correctly and has committed and pushed the branch. Local `d5-rag` and stored `origin/d5-rag` matched that commit without fetching; its parent is the completed D4 tip `4eaf052`. This is user-reported successful operation and acceptance, separate from the recorded offline checks below; no additional agent-run rehearsal or test coverage is claimed. Local `d4-memory` and stored `origin/d4-memory` matched that tip without fetching. D4 is user-confirmed complete, including memory, compaction, and the purple approximate-context footer; its final chain is `4eaf052` → `f527d8f` → completed D3 `88f1603` → reviewed D2 `c47d4f3` → `base` `fa5e5c2`. D1 and D2 remain sibling comparisons. The adapted full application remains at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
 
 **Build a teaching example, not a hardened application.** First-time reader comprehension is the primary acceptance criterion: work correctly, keep the normal flow clear, propagate ordinary errors, and omit unrequested behavior. Put demo-specific code under `src/dN/`, where N is the introducing demo. Later layers retain inherited code under its original introducing-demo path rather than copying or renumbering it. Shared calculator, provider setup, and display controls remain at the source root.
 
 D3 established the tutor persona, behavioral guidance, conversation continuity, and limited calculator capability. D4 added consent-based reading, explicit saving, genuine-learner provenance, and command-driven discussion compaction. D5 adds automatic retrieval of educational references before each genuine learner turn; behavioral instructions remain distinct from factual reference data.
 
-The approved D5 scope is reusable retrieval/citation code under `src/rag/`, binary orchestration under `src/d5/`, and narrow integration in the inherited tutor and its contract. D2/D4 production algorithms remain unchanged. Leave changes unstaged and uncommitted. No further branches/worktrees, commits, pushes, tags, history rewrites, live model calls, real learner-record access, service operations, corpus/catalog mutations, or trace exports are authorized. D7 remains planned; D5 completion and teaching rehearsal are not claimed.
+The completed D5 layer contains reusable retrieval/citation code under `src/rag/`, binary orchestration under `src/d5/`, narrow integration in the inherited tutor and its contract, and root `.env` configuration support. D2/D4 production algorithms remain unchanged. **Next is D6 tracing/evaluation, planned on `d6-tracing` from the final clean D5 tip.** The standalone compaction demo was removed because D4 already owns compaction. No next-demo branch, implementation, service operation, live call, catalog mutation, or trace export is authorized by this completion update; these documentation changes remain unstaged and uncommitted.
 
 ### The tutor flow
 
@@ -122,10 +122,10 @@ upstream-4a28259
                  └── d3-tutor
                       └── d4-memory
                            └── d5-rag
-                                └── d7-tracing
+                                └── d6-tracing (planned)
 ```
 
-D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 is complete** at `88f1603` on `d3-tutor`, including a user-reported manual rehearsal. **D4 is complete at `4eaf052` on `d4-memory`, as confirmed by the user**. D5 is implemented and offline-validated on `d5-rag`, directly from that verified tip; live integration and user review remain pending. D7 remains planned. The dedicated D6 compaction demo is retired: compaction now belongs to D4. Existing later names are retained until separately decided. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
+D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 is complete** at `88f1603` on `d3-tutor`, including a user-reported manual rehearsal. **D4 is complete at `4eaf052` on `d4-memory`, as confirmed by the user**. **D5 is complete at `8ad3e97` on `d5-rag`, with user-reported successful operation and a committed/pushed branch**, directly from that verified D4 tip. **D6 is the planned tracing/evaluation layer (`d6-tracing`).** Removing the standalone compaction demo renumbers the former D7 to D6; compaction remains in D4. Historical lesson directory numbers do not change. Create a layer only when its parent is ready and branch creation is authorized. D1 and D2 are siblings: the comparison is an explicit loop versus a state machine for the same scenario, not an incremental feature addition. From D2 onward, each adjacent diff should introduce only its named layer.
 
 | Owner | Contract |
 |---|---|
@@ -135,9 +135,17 @@ D1 exists on `d1-loop`; reviewed D2 is at `c47d4f3` on `d2-state-machine`. **D3 
 | D3 · `d3-tutor` | Tutor persona, chooser, interactive conversation, `/finish`, `/quit`, and tutor prose rendering. |
 | D4 · `d4-memory` | Learner memory and discussion compaction; consent-based reading, explicit `/learned` saving, provenance, independent default-no proposal approval. |
 | D5 · `d5-rag` | Automatic retrieval and the `rag/` library layout; privacy and citation identity checks, not semantic proof. |
-| D7 · `d7-tracing` | Tracing/evaluation isolation and restoration of the dataset seeder's manifest registration. |
+| D6 · `d6-tracing` (planned) | Tracing/evaluation isolation and restoration of the dataset seeder's manifest registration. |
 
 Historical lesson sources are guides, not drop-in implementations. In particular, D1 uses Lesson 06 as a guide while retaining validated fixes from `84264ee`. [AGENTS.md](AGENTS.md) records source paths and branch discipline.
+
+### Next: Demo 6 — tracing/evaluation (planning only)
+
+Plan `d6-tracing` directly from the **then-current clean completed `d5-rag` tip**; `8ad3e97` is the verified implementation checkpoint, not permission to discard later documentation commits. Read the checkout and obtain plan/branch approval before implementation. New demo-specific code belongs under `src/d6/`, with only necessary integration in inherited modules; do not relocate or recreate the tutor, memory, compaction, or retrieval layers.
+
+Use retained `lessons/14-agent-evaluation/{RUBRIC.md,SCENARIOS.md,datasets/visible-v1.json,seed_dataset.rs}` and selective historical Lesson 14/`84264ee` telemetry sources as guides. Plan the smallest useful MLflow tracing, isolated synthetic evaluation storage, human review, and restoration of the seeder's manifest registration. Current `.env` MLflow entries are not yet consumed. Decide trace content, export activation, experiment selection, and necessary dependencies before coding. Compiling the seeder is not permission to run it or create a catalog.
+
+Reconcile historical evaluation assumptions before reuse: D5 retrieves every genuine learner turn; proposal approval only queues a note until explicit `/learned`; compaction is command-driven in D4; registered earlier-turn citations are allowed and labeled. Some retained scenarios/rubric text assumes different behavior. Do not alter accepted runtime contracts to satisfy those assumptions or silently overwrite a versioned dataset. Keep historical Lesson 13/14 paths and assets intact. Evaluation evidence must remain separate from semantic reliability or model-superiority claims.
 
 ### Command ownership
 
@@ -154,8 +162,8 @@ Consent permits saved notes to be **read into tutor context**. An explicit `/lea
 
 ## Repository layout and retained material
 
-- `src/` — shared foundation library and child tests, inherited SDK integration under `src/d2/`, tutor/chooser under `src/d3/`, memory/compaction under `src/d4/`, and minimal async main wiring. Approved D5 adds reusable retrieval/citations under `src/rag/` and binary orchestration under `src/d5/`, not future-layer scaffolding.
-- `src/d3/*.md` — D3 tutor contract and behavioral teaching guidance, adapted from Lesson 10; no educational reference-material file. `lessons/11-*/content/` through `lessons/14-*/content/` remain historical guides, not disposable documentation or files to migrate wholesale. Lesson 13 assets remain untouched despite retirement of the dedicated D6 demo.
+- `src/` — shared foundation library and child tests, inherited SDK integration under `src/d2/`, tutor/chooser under `src/d3/`, memory/compaction under `src/d4/`, and minimal async main wiring. Completed D5 adds reusable retrieval/citations under `src/rag/` and binary orchestration under `src/d5/`, not future-layer scaffolding.
+- `src/d3/*.md` — D3 tutor contract and behavioral teaching guidance, adapted from Lesson 10; no educational reference-material file. `lessons/11-*/content/` through `lessons/14-*/content/` remain historical guides, not disposable documentation or files to migrate wholesale. Lesson 13 assets remain untouched despite removal of the standalone compaction demo.
 - `lessons/14-agent-evaluation/` — retained rubric, scenarios, seeder source, and dataset. Foundation removes only the seeder's manifest registration; it does not delete these assets.
 - `presentation/start-infra.sh` and provider JSON — retained unchanged for later layers/reference.
 - `embedding-code/` — separate preparation package and corpus/retrieval documentation.
@@ -211,7 +219,7 @@ The inherited infrastructure uses a preloaded corpus; normal startup does not re
 
 Verify access and redistribution rights before using or sharing books, excerpts, or corpus images. Learner records, diagnostics, and traces can also contain private material. Ignore rules are not access controls. Never commit these artifacts, credentials, or `.env`.
 
-Real learner records remain untouched. Any future rehearsal needs separate permission and an explicitly isolated storage path. D4 defaults to root `learner-record.md`; it does not implement `EVALUATION_STORAGE`. Fresh `EVALUATION_STORAGE` names belong to later evaluation work when supported, not this runtime. Never rehearse against real learner state. Later runtime layers also need their retained content available; a standalone copied binary is not necessarily a complete installation.
+Agent-side validation did not read or write real learner records. Any future rehearsal needs separate permission and an explicitly isolated storage path. D4 defaults to root `learner-record.md`; it does not implement `EVALUATION_STORAGE`. Fresh `EVALUATION_STORAGE` names belong to later evaluation work when supported, not this runtime. Never rehearse against real learner state. Later runtime layers also need their retained content available; a standalone copied binary is not necessarily a complete installation.
 
 ## Validation
 
@@ -225,11 +233,13 @@ cargo test --locked --all-targets
 cargo build --locked
 ```
 
-**D5 configuration follow-up (offline):** all five root checks passed on Rust 1.95.0, with **111 tests passed, zero failed or ignored** (41 library and 70 binary), and no Clippy warnings. Synthetic child-process fixtures verify `.env` lookup beside the supplied provider JSON from an unrelated working directory, environment precedence, missing/malformed/unreadable dotenv handling, tutor overrides, and PostgreSQL defaults/overrides without connections. The ignored root `.env` was created with the existing local demo settings; credentials remain out of tracked files. No dependencies, locked versions, SDK pins, provider JSON, infrastructure scripts, D2/D4 production code, or corpus/later-layer assets changed in this follow-up. The binary was built, not launched; no service requests or real learner-record access occurred. Live integration and user review remain pending.
+**D5 completion:** the user reports that everything is working correctly and confirms D5 complete. Implementation commit `8ad3e97` (`Demo 5 is complete`) and stored `origin/d5-rag` matched locally without fetching. No Rust checks or agent-side live runs were performed for this documentation-only completion update. The following offline results remain historical evidence, not a universal reliability claim.
+
+**D5 configuration follow-up (offline):** all five root checks passed on Rust 1.95.0, with **111 tests passed, zero failed or ignored** (41 library and 70 binary), and no Clippy warnings. Synthetic child-process fixtures verify `.env` lookup beside the supplied provider JSON from an unrelated working directory, environment precedence, missing/malformed/unreadable dotenv handling, tutor overrides, and PostgreSQL defaults/overrides without connections. The ignored root `.env` was created with the existing local demo settings; credentials remain out of tracked files. No dependencies, locked versions, SDK pins, provider JSON, infrastructure scripts, D2/D4 production code, or corpus/later-layer assets changed in this follow-up. The binary was built, not launched; no service requests or real learner-record access occurred. This checkpoint was offline; subsequent user-confirmed completion is recorded above.
 
 **D5 initial offline checkpoint (before the configuration follow-up):** all five root checks above passed on Rust 1.95.0, with **109 tests passed, zero failed or ignored**, and no Clippy warnings (39 library tests and 70 binary tests). All inherited tests remain; new synthetic tests cover exact current-question retrieval, controls/approvals/summary exclusion, SDK tool-cycle reuse, reference-data assembly, numbered citation checks and earlier-turn labels, empty results and ordinary failures, compaction/reset/duplicate behavior, footer accounting, and D4 provenance/write authority. Storage fixtures are disposable; no real learner records were read or written.
 
-At that initial checkpoint, D2/D4 production source, the chooser/help, calculator, provider setup/JSON, toolchain/SDK pins, preparation package, infrastructure, and later lesson assets were unchanged. All pre-existing locked package versions were preserved. The binary was built, not launched. No live model, embedding, database, health, or other runtime service requests occurred; no container, schema, role, index, corpus, catalog, or trace operations occurred. Service compatibility, live integration, semantic reliability, and teaching quality remain unvalidated. Number membership cannot distinguish a copied saved marker from a coincidentally reused current number; it is not a claim-support check. Changes remain unstaged and uncommitted for user review.
+At that initial checkpoint, D2/D4 production source, the chooser/help, calculator, provider setup/JSON, toolchain/SDK pins, preparation package, infrastructure, and later lesson assets were unchanged. All pre-existing locked package versions were preserved. The binary was built, not launched. No live model, embedding, database, health, or other runtime service requests occurred; no container, schema, role, index, corpus, catalog, or trace operations occurred. That offline checkpoint did not establish service compatibility, live integration, semantic reliability, or teaching quality. Number membership cannot distinguish a copied saved marker from a coincidentally reused current number; it is not a claim-support check. The implementation was subsequently committed and pushed by the user at `8ad3e97`.
 
 **D4 completion:** the user has confirmed D4 complete. This acceptance is separate from the recorded offline checks below; no additional live/manual D4 rehearsal or new validation run is claimed by this completion update.
 
