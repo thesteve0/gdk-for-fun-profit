@@ -1,19 +1,19 @@
 {
-  "name": "custom_aa_llama_qwen3_6-35b",
+  "name": "custom_aa_llama_lfm2_5-8b-a1b",
   "engine": "openai",
-  "display_name": "AA Llama Qwen3.6-35B",
-  "description": "Custom AA Llama Qwen3.6-35B provider",
+  "display_name": "AA Llama LFM2.5-8B-A1B",
+  "description": "Custom AA Llama LFM2.5-8B-A1B provider",
   "api_key_env": "",
   "base_url": "http://127.0.0.1:8080",
   "models": [
     {
-      "name": "qwen3.6-35b-a3b",
-      "context_limit": null,
+      "name": "lfm2.5-8b-a1b",
+      "context_limit": 32768,
       "input_token_cost": null,
       "output_token_cost": null,
       "currency": null,
       "supports_cache_control": null,
-      "reasoning": false
+      "reasoning": true
     }
   ],
   "headers": null,
