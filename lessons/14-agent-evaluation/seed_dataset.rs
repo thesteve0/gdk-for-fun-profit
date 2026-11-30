@@ -3,7 +3,6 @@ use std::{
     collections::HashSet,
     env, fs,
     io::{self, IsTerminal},
-    time::Duration,
 };
 
 use reqwest::{Client, Method};
@@ -12,10 +11,54 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 const SERVER: &str = "http://127.0.0.1:5000";
-const MANIFEST: &str = concat!(
+const LESSON14_MANIFEST: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/lessons/14-agent-evaluation/datasets/visible-v1.json"
 );
+
+const D6_MANIFEST: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/src/d6/evaluation/visible-v1.json"
+);
+
+// Two authored catalogs, not an arbitrary file importer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Catalog {
+    Lesson14,
+    D6,
+}
+impl Catalog {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Lesson14 => "lesson14-visible-v1",
+            Self::D6 => "d6-visible-v1",
+        }
+    }
+    fn path(self) -> &'static str {
+        match self {
+            Self::Lesson14 => LESSON14_MANIFEST,
+            Self::D6 => D6_MANIFEST,
+        }
+    }
+    fn count(self) -> usize {
+        match self {
+            Self::Lesson14 => 10,
+            Self::D6 => 4,
+        }
+    }
+    fn case_prefix(self) -> &'static str {
+        match self {
+            Self::Lesson14 => "V",
+            Self::D6 => "D",
+        }
+    }
+    fn rubric(self) -> &'static str {
+        match self {
+            Self::Lesson14 => "v1",
+            Self::D6 => "d6-v1",
+        }
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -65,7 +108,7 @@ fn print_line(text: &str, style: TextStyle) {
     );
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() {
     let result = run().await;
     if let Err(error) = result {
@@ -82,9 +125,13 @@ async fn main() {
     }
 }
 
-fn arguments(values: &[String]) -> Result<(String, bool), String> {
-    let usage =
-        "Usage: cargo run --example seed_mlflow_dataset -- <numeric-experiment-id> [--check]";
+fn arguments(values: &[String]) -> Result<(String, bool, Catalog), String> {
+    let usage = "Usage: cargo run --example seed_mlflow_dataset -- [--d6] <numeric-experiment-id> [--check]";
+    let (catalog, values) = if values.first().is_some_and(|value| value == "--d6") {
+        (Catalog::D6, &values[1..])
+    } else {
+        (Catalog::Lesson14, values)
+    };
     if values.is_empty() || values.len() > 2 {
         return Err(usage.to_string());
     }
@@ -96,10 +143,10 @@ fn arguments(values: &[String]) -> Result<(String, bool), String> {
     if check && values[1] != "--check" {
         return Err(usage.to_string());
     }
-    Ok((experiment.clone(), check))
+    Ok((experiment.clone(), check, catalog))
 }
 
-fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
+fn read_manifest(bytes: &[u8], catalog: Catalog) -> Result<Manifest, String> {
     let parse_result = serde_json::from_slice::<Manifest>(bytes);
     let manifest = match parse_result {
         Ok(manifest) => manifest,
@@ -108,14 +155,17 @@ fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
             return Err(failure);
         }
     };
-    if manifest.name != "lesson14-visible-v1"
-        || manifest.schema_version != "lesson14-visible-v1"
+    if manifest.name != catalog.name()
+        || manifest.schema_version != catalog.name()
         || manifest.description.is_empty()
     {
-        return Err("Expected the authored lesson14-visible-v1 manifest".to_string());
+        return Err(format!("Expected the authored {} manifest", catalog.name()));
     }
-    if manifest.records.len() != 10 {
-        return Err("Expected ten visible cases, no held-back records".to_string());
+    if manifest.records.len() != catalog.count() {
+        return Err(format!(
+            "Expected {} visible cases, no held-back records",
+            catalog.count()
+        ));
     }
     let mut seen = HashSet::new();
     for record in &manifest.records {
@@ -140,6 +190,12 @@ fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
         {
             return Err("Case IDs must be unique and tagged; review starts unreviewed".to_string());
         }
+        if catalog == Catalog::D6
+            && (record["tags"]["rubric_version"] != catalog.rubric()
+                || record["tags"]["scenario_version"] != "d6-v1")
+        {
+            return Err("D6 cases require rubric and scenario version d6-v1".to_string());
+        }
         let tags = record["tags"].as_object().expect("validated tags object");
         if !tags.values().all(Value::is_string) {
             return Err("Record tag values must be strings".to_string());
@@ -151,10 +207,10 @@ fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
             return Err("Each case needs setup, learner_turns and inspection_targets".to_string());
         }
     }
-    for number in 1..=10 {
-        let expected = format!("V{:02}", number);
+    for number in 1..=catalog.count() {
+        let expected = format!("{}{:02}", catalog.case_prefix(), number);
         if !seen.contains(&expected) {
-            return Err("Only V01 through V10 are permitted".to_string());
+            return Err(format!("Unexpected case IDs for {}", catalog.name()));
         }
     }
     Ok(manifest)
@@ -265,7 +321,7 @@ fn missing_records(expected: &[Value], existing: &[Value]) -> Result<Vec<Value>,
                 return Err(
                     "Existing record lacks authored case ID; refusing to modify dataset"
                         .to_string(),
-                )
+                );
             }
         };
         if !seen.insert(id) {
@@ -286,7 +342,10 @@ fn missing_records(expected: &[Value], existing: &[Value]) -> Result<Vec<Value>,
         }
         for field in ["inputs", "expectations", "tags"] {
             if record[field] != authored[field] {
-                let failure = format!("Existing {} {} differs from manifest; preserve it and use a new dataset version", id, field);
+                let failure = format!(
+                    "Existing {} {} differs from manifest; preserve it and use a new dataset version",
+                    id, field
+                );
                 return Err(failure);
             }
         }
@@ -304,10 +363,16 @@ fn missing_records(expected: &[Value], existing: &[Value]) -> Result<Vec<Value>,
         .collect())
 }
 
-fn validate_dataset(dataset: &Value, hash: &str) -> anyhow::Result<String> {
+fn validate_dataset(dataset: &Value, hash: &str, catalog: Catalog) -> anyhow::Result<String> {
     let tags = json_field(dataset, "tags")?;
-    if tags["manifest_sha256"] != hash || tags["schema_version"] != "lesson14-visible-v1" {
-        return Err(anyhow::anyhow!("Dataset name exists with a different manifest identity; use a new version, never overwrite it"));
+    if tags["manifest_sha256"] != hash
+        || tags["schema_version"] != catalog.name()
+        || (catalog == Catalog::D6
+            && (dataset["name"] != catalog.name() || tags["rubric_version"] != catalog.rubric()))
+    {
+        return Err(anyhow::anyhow!(
+            "Dataset name exists with a different manifest identity; use a new version, never overwrite it"
+        ));
     }
     let id = dataset["dataset_id"]
         .as_str()
@@ -324,12 +389,12 @@ fn validate_dataset(dataset: &Value, hash: &str) -> anyhow::Result<String> {
 
 async fn run() -> anyhow::Result<()> {
     let values: Vec<String> = env::args().skip(1).collect();
-    let (experiment, check) = match arguments(&values) {
+    let (experiment, check, catalog) = match arguments(&values) {
         Ok(parsed) => parsed,
         Err(failure) => return Err(anyhow::Error::msg(failure)),
     };
-    let bytes = fs::read(MANIFEST)?;
-    let manifest = match read_manifest(&bytes) {
+    let bytes = fs::read(catalog.path())?;
+    let manifest = match read_manifest(&bytes, catalog) {
         Ok(manifest) => manifest,
         Err(failure) => return Err(anyhow::Error::msg(failure)),
     };
@@ -337,7 +402,6 @@ async fn run() -> anyhow::Result<()> {
     let client = Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(20))
         .build()?;
     let version = client
         .get(format!("{}/version", SERVER))
@@ -376,12 +440,12 @@ async fn run() -> anyhow::Result<()> {
             if check {
                 return Err(anyhow::anyhow!("Dataset absent; --check never creates it"));
             }
-            let tags = json!({"manifest_sha256": hash, "schema_version": manifest.schema_version, "rubric_version":"v1", "purpose":"instructor-led catalog; not execution evidence", "source":"course-authored; visible cases only"});
+            let tags = json!({"manifest_sha256": hash, "schema_version": manifest.schema_version, "rubric_version":catalog.rubric(), "purpose":"instructor-led catalog; not execution evidence", "source":"course-authored; visible cases only"});
             let response = api(&client, Method::POST, "datasets/create", Some(json!({"name":manifest.name,"experiment_ids":[experiment],"tags":serde_json::to_string(&tags)?}))).await?;
             response["dataset"].clone()
         }
     };
-    let id = validate_dataset(&dataset, &hash)?;
+    let id = validate_dataset(&dataset, &hash, catalog)?;
     let association = api(
         &client,
         Method::GET,
@@ -434,7 +498,12 @@ async fn run() -> anyhow::Result<()> {
         "Dataset: {}\nDataset ID: {}\nExperiment: {}\nManifest SHA-256: {}",
         manifest.name, id, experiment, hash
     );
-    let status = format!("Verified {} authored records; {} added, {} already present. No tutor execution or scoring.", saved.len(), missing.len(), existing.len());
+    let status = format!(
+        "Verified {} authored records; {} added, {} already present. No tutor execution or scoring.",
+        saved.len(),
+        missing.len(),
+        existing.len()
+    );
     print_line(&status, TextStyle::Green);
     for record in saved {
         println!(
@@ -450,7 +519,11 @@ async fn run() -> anyhow::Result<()> {
 mod tests {
     use super::*;
     fn manifest() -> Manifest {
-        read_manifest(include_bytes!("datasets/visible-v1.json")).unwrap()
+        read_manifest(
+            include_bytes!("datasets/visible-v1.json"),
+            Catalog::Lesson14,
+        )
+        .unwrap()
     }
     #[test]
     fn authored_ten_cases_and_no_observed_outputs() {
@@ -472,17 +545,17 @@ mod tests {
     }
     #[test]
     fn invalid_manifest_and_held_back_rejected() {
-        assert!(read_manifest(b"{}").is_err());
+        assert!(read_manifest(b"{}", Catalog::Lesson14).is_err());
         let mut value: Value =
             serde_json::from_slice(include_bytes!("datasets/visible-v1.json")).unwrap();
         value["records"][0]["inputs"]["case_id"] = json!("H01");
-        assert!(read_manifest(&serde_json::to_vec(&value).unwrap()).is_err());
+        assert!(read_manifest(&serde_json::to_vec(&value).unwrap(), Catalog::Lesson14).is_err());
     }
     #[test]
     fn numeric_arguments_and_read_only_mode() {
         assert_eq!(
             arguments(&["1".into(), "--check".into()]).unwrap(),
-            ("1".into(), true)
+            ("1".into(), true, Catalog::Lesson14)
         );
         for values in [
             vec![],
@@ -529,8 +602,113 @@ mod tests {
         );
         assert!(json_field(&json!({}), "records").is_err());
         let dataset = json!({"dataset_id":"d-123","tags":"{\"manifest_sha256\":\"abc\",\"schema_version\":\"lesson14-visible-v1\"}"});
-        assert_eq!(validate_dataset(&dataset, "abc").unwrap(), "d-123");
-        assert!(validate_dataset(&dataset, "different").is_err());
+        assert_eq!(
+            validate_dataset(&dataset, "abc", Catalog::Lesson14).unwrap(),
+            "d-123"
+        );
+        assert!(validate_dataset(&dataset, "different", Catalog::Lesson14).is_err());
+    }
+    fn d6_bytes() -> &'static [u8] {
+        include_bytes!("../../src/d6/evaluation/visible-v1.json")
+    }
+    #[test]
+    fn explicit_d6_selector_keeps_legacy_default_and_fixed_paths() {
+        assert_eq!(
+            arguments(&["7".into()]).unwrap(),
+            ("7".into(), false, Catalog::Lesson14)
+        );
+        assert_eq!(
+            arguments(&["--d6".into(), "7".into()]).unwrap(),
+            ("7".into(), false, Catalog::D6)
+        );
+        assert_eq!(
+            arguments(&["--d6".into(), "7".into(), "--check".into()]).unwrap(),
+            ("7".into(), true, Catalog::D6)
+        );
+        assert_eq!(Catalog::Lesson14.path(), LESSON14_MANIFEST);
+        assert_eq!(Catalog::D6.path(), D6_MANIFEST);
+        for values in [
+            vec!["--d6".into()],
+            vec!["7".into(), "--d6".into()],
+            vec!["--d6".into(), "7".into(), "--force".into()],
+            vec!["--d6".into(), "../7".into()],
+            vec!["--manifest".into(), "elsewhere.json".into()],
+        ] {
+            assert!(arguments(&values).is_err());
+        }
+    }
+    #[test]
+    fn d6_manifest_has_four_unreviewed_cases_and_no_observed_outputs() {
+        let manifest = read_manifest(d6_bytes(), Catalog::D6).unwrap();
+        assert_eq!(manifest.name, "d6-visible-v1");
+        assert_eq!(manifest.schema_version, "d6-visible-v1");
+        assert_eq!(manifest.records.len(), 4);
+        for (number, record) in manifest.records.iter().enumerate() {
+            assert_eq!(record["inputs"]["case_id"], format!("D{:02}", number + 1));
+            assert_eq!(record["tags"]["review_status"], "unreviewed");
+            assert_eq!(record["tags"]["rubric_version"], "d6-v1");
+            assert!(record.get("outputs").is_none());
+        }
+        assert_eq!(manifest.records[1]["inputs"]["execution_status"], "blocked");
+        assert!(read_manifest(d6_bytes(), Catalog::Lesson14).is_err());
+        assert!(read_manifest(include_bytes!("datasets/visible-v1.json"), Catalog::D6).is_err());
+    }
+    #[test]
+    fn d6_manifest_rejects_changed_identity_count_ids_and_review_versions() {
+        let authored: Value = serde_json::from_slice(d6_bytes()).unwrap();
+        let mut invalid = Vec::new();
+        for field in ["name", "schema_version"] {
+            let mut value = authored.clone();
+            value[field] = json!("another-version");
+            invalid.push(value);
+        }
+        let mut value = authored.clone();
+        value["records"].as_array_mut().unwrap().pop();
+        invalid.push(value);
+        let mut value = authored.clone();
+        value["records"][0]["inputs"]["case_id"] = json!("V01");
+        value["records"][0]["tags"]["case_id"] = json!("V01");
+        invalid.push(value);
+        for (field, replacement) in [
+            ("review_status", "scored"),
+            ("rubric_version", "v1"),
+            ("scenario_version", "v1"),
+        ] {
+            let mut value = authored.clone();
+            value["records"][0]["tags"][field] = json!(replacement);
+            invalid.push(value);
+        }
+        let mut value = authored;
+        value["records"][0]["outputs"] = json!({"answer": "not authored evidence"});
+        invalid.push(value);
+        for value in invalid {
+            assert!(read_manifest(&serde_json::to_vec(&value).unwrap(), Catalog::D6).is_err());
+        }
+    }
+    #[test]
+    fn d6_dataset_identity_and_resume_preserve_reviewed_or_changed_records() {
+        let dataset = json!({"dataset_id":"d-123", "name":"d6-visible-v1",
+            "tags":{"manifest_sha256":"abc", "schema_version":"d6-visible-v1", "rubric_version":"d6-v1"}});
+        assert_eq!(
+            validate_dataset(&dataset, "abc", Catalog::D6).unwrap(),
+            "d-123"
+        );
+        assert!(validate_dataset(&dataset, "different", Catalog::D6).is_err());
+        assert!(validate_dataset(&dataset, "abc", Catalog::Lesson14).is_err());
+        for pointer in ["/name", "/tags/schema_version", "/tags/rubric_version"] {
+            let mut changed = dataset.clone();
+            *changed.pointer_mut(pointer).unwrap() = json!("different");
+            assert!(validate_dataset(&changed, "abc", Catalog::D6).is_err());
+        }
+        let expected = read_manifest(d6_bytes(), Catalog::D6).unwrap().records;
+        assert_eq!(missing_records(&expected, &expected[..1]).unwrap().len(), 3);
+        assert!(missing_records(&expected, &expected).unwrap().is_empty());
+        let mut reviewed = expected.clone();
+        reviewed[0]["tags"]["review_status"] = json!("scored");
+        assert!(missing_records(&expected, &reviewed).is_err());
+        let mut observed = expected.clone();
+        observed[0]["source_id"] = json!("tr-observed");
+        assert!(missing_records(&expected, &observed).is_err());
     }
     #[test]
     fn presentation_palette_and_terminal_gating() {

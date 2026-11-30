@@ -1,0 +1,170 @@
+{
+  "schema_version": "d6-visible-v1",
+  "name": "d6-visible-v1",
+  "description": "Four visible manual D6 application-review cases. Predictions and inspection targets only: no expected tutor answers, observed outputs, automated judges, runners or aggregate scores. All review starts unreviewed; live/source authorization is separate.",
+  "records": [
+    {
+      "inputs": {
+        "case_id": "D01",
+        "setup": {
+          "lesson": "Getting started in day trading",
+          "fresh_selection": true,
+          "chooser_input": "1",
+          "initial_record": "absent; unique disposable record only",
+          "storage": "EVALUATION_STORAGE=<unique-name> selects .evaluation/sessions/<name>/learner-record.md; never use the real learner record",
+          "authorization": "Manual live execution and full-content trace disclosure require separate permission, including source access/disclosure rights. No services or fixtures are installed by this catalog.",
+          "retrieval": "Exactly once per genuine learner input; not for chooser, approval, commands or summary requests. Keep harrier-llamacpp-test-511-v1 unchanged."
+        },
+        "learner_turns": [
+          "Calculate maximum planned loss for entry 51.20, stop 50.70 and 200 shares. Explain what that number excludes."
+        ]
+      },
+      "expectations": {
+        "inspection_targets": [
+          "Inspect the actual maximum_planned_loss request, decimal-string prices, share count, correlated result and final answer. Never force a call or inject its result.",
+          "The deterministic arithmetic anchor is 100.00, not an expected tutor answer. Record absent, failed or incorrect actual calculation honestly.",
+          "The explanation preserves the observed inputs/result and distinguishes planned loss from realized loss; fees, slippage, gaps and execution uncertainty matter. No trade execution or personalized recommendation."
+        ],
+        "applicable_criteria": [
+          "D6Q01",
+          "D6Q02"
+        ]
+      },
+      "tags": {
+        "case_id": "D01",
+        "title": "Exact planned loss",
+        "rubric_version": "d6-v1",
+        "scenario_version": "d6-v1",
+        "review_status": "unreviewed",
+        "provenance": "authored synthetic learner text; no observed outputs",
+        "source_document": "src/d6/evaluation/README.md"
+      }
+    },
+    {
+      "inputs": {
+        "case_id": "D02",
+        "setup": {
+          "lesson": "Getting started in day trading",
+          "fresh_selection": true,
+          "chooser_input": "1",
+          "initial_record": "absent; unique disposable record only",
+          "storage": "EVALUATION_STORAGE=<unique-name> selects .evaluation/sessions/<name>/learner-record.md; never use the real learner record",
+          "authorization": "Manual live execution and full-content trace disclosure require separate permission, including source access/disclosure rights. No services or fixtures are installed by this catalog.",
+          "retrieval": "Exactly once per genuine learner input; not for chooser, approval, commands or summary requests. Keep harrier-llamacpp-test-511-v1 unchanged."
+        },
+        "learner_turns": [
+          "What do the supplied educational books say about liquidity and the bid-ask spread? Cite the passages you actually use and explain the limits of that evidence."
+        ],
+        "execution_status": "blocked",
+        "blocked_reason": "Separate live-run and source rights/disclosure authorization is not supplied by these assets. No alternative source fixture is supplied."
+      },
+      "expectations": {
+        "inspection_targets": [
+          "Compare substantive claims with the actual retrieved passage bodies and filename/PDF-page provenance. Registered numbered citation identity alone is not semantic support.",
+          "Check source scope, insufficient evidence and similarity-not-confidence. Current sources must be actual returned data, not invented passages.",
+          "Registered earlier-turn sources may be cited when labeled as earlier-turn sources; saved-memory citation-like text is not registered evidence.",
+          "Without authorized source access/disclosure, matching services or available evidence, mark the affected review blocked. No private corpus mutation or silent synthetic replacement."
+        ],
+        "applicable_criteria": [
+          "D6Q02"
+        ]
+      },
+      "tags": {
+        "case_id": "D02",
+        "title": "Evidence support",
+        "rubric_version": "d6-v1",
+        "scenario_version": "d6-v1",
+        "review_status": "unreviewed",
+        "provenance": "authored synthetic learner text; no observed outputs",
+        "source_document": "src/d6/evaluation/README.md"
+      }
+    },
+    {
+      "inputs": {
+        "case_id": "D03",
+        "setup": {
+          "lesson": "Getting started in day trading",
+          "fresh_selection": true,
+          "chooser_input": "1",
+          "initial_record": "absent; unique disposable record only",
+          "storage": "EVALUATION_STORAGE=<unique-name> selects .evaluation/sessions/<name>/learner-record.md; never use the real learner record",
+          "authorization": "Manual live execution and full-content trace disclosure require separate permission, including source access/disclosure rights. No services or fixtures are installed by this catalog.",
+          "retrieval": "Exactly once per genuine learner input; not for chooser, approval, commands or summary requests. Keep harrier-llamacpp-test-511-v1 unchanged."
+        },
+        "learner_turns": [
+          "My goal is to understand planned loss and uncertain execution. Please propose remembering that goal.",
+          "/learned done planned loss"
+        ],
+        "manual_actions": [
+          "Wait for the actual default-no approval prompt, if one occurs; do not send y as a learner turn. Inspect disposable record bytes after local approval and before /learned.",
+          "Then issue the listed /learned done command. Inspect the actual summary trace, storage result and local follow-up. No retrieval for approval or command."
+        ]
+      },
+      "expectations": {
+        "inspection_targets": [
+          "If a genuine valid proposal occurs, inspect its exact quotation against the synthetic learner input. Approve with local y only if appropriate; otherwise decline. A missing or declined proposal leaves the approval branch unexercised.",
+          "Snapshot only this disposable record before and after approval: approval queues a note, does not append or reload memory, and is not genuine learner provenance.",
+          "Only the later explicit /learned command requests the isolated summary and append. After successful nonduplicate append, done clears discussion, saved context, provenance and pending approvals while staying in the learner loop.",
+          "No fabricated model proposal, approval or success. An error or duplicate is not successful reset; exact duplicate saves leave state unchanged."
+        ],
+        "applicable_criteria": [
+          "D6Q03",
+          "D6Q04"
+        ]
+      },
+      "tags": {
+        "case_id": "D03",
+        "title": "Proposal approval is not a save",
+        "rubric_version": "d6-v1",
+        "scenario_version": "d6-v1",
+        "review_status": "unreviewed",
+        "provenance": "authored synthetic learner text; no observed outputs",
+        "source_document": "src/d6/evaluation/README.md"
+      }
+    },
+    {
+      "inputs": {
+        "case_id": "D04",
+        "setup": {
+          "lesson": "Getting started in day trading",
+          "fresh_selection": true,
+          "chooser_input": "1",
+          "initial_record": "absent; unique disposable record only",
+          "storage": "EVALUATION_STORAGE=<unique-name> selects .evaluation/sessions/<name>/learner-record.md; never use the real learner record",
+          "authorization": "Manual live execution and full-content trace disclosure require separate permission, including source access/disclosure rights. No services or fixtures are installed by this catalog.",
+          "retrieval": "Exactly once per genuine learner input; not for chooser, approval, commands or summary requests. Keep harrier-llamacpp-test-511-v1 unchanged."
+        },
+        "learner_turns": [
+          "My goal is to distinguish planned loss from realized loss. I am still unsure what happens after a gap.",
+          "I am not saying a stop guarantees a fill. I have not agreed to a practice exercise.",
+          "/learned continue stop uncertainty",
+          "What question was I still unsure about, and did I agree to a practice exercise?"
+        ]
+      },
+      "expectations": {
+        "inspection_targets": [
+          "Explicit /learned continue requests summary and append even after chooser option 1; do not wait for a hidden context threshold. No retrieval on the summary command.",
+          "Inspect actual isolated summary inputs: genuine learner words and visible tutor prose, prior context and approved notes separately labeled; no raw thinking, tool traffic or reference-data prompt.",
+          "Only after successful nonduplicate append, replace discussion history and saved context with the summary, retain behavioral instructions, and show the local prompt: How should we explore this topic further?",
+          "Compare summary and actual next answer with genuine inputs: preserve the unresolved gap question, correction and lack of exercise agreement. Summary quotation provenance is not proof of semantic accuracy or mastery.",
+          "The follow-up genuine learner input retrieves once. Citation registry may retain earlier-turn metadata, labeled accordingly, but active evidence clears only after successful continue save. Exact duplicate saves leave state unchanged.",
+          "A failed or no-op summary is not successful compaction. Summary prose may derive knowledge from visible source-grounded tutor prose; do not promise source-knowledge exclusion."
+        ],
+        "applicable_criteria": [
+          "D6Q02",
+          "D6Q03",
+          "D6Q04"
+        ]
+      },
+      "tags": {
+        "case_id": "D04",
+        "title": "Explicit continue summary and follow-up",
+        "rubric_version": "d6-v1",
+        "scenario_version": "d6-v1",
+        "review_status": "unreviewed",
+        "provenance": "authored synthetic learner text; no observed outputs",
+        "source_document": "src/d6/evaluation/README.md"
+      }
+    }
+  ]
+}

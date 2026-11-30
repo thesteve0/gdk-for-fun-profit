@@ -27,7 +27,11 @@ use rmcp::model::{CallToolRequestParams, CallToolResult, ErrorData, Role, Tool};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::d4::proposal::{self, LearningProposal};
+use crate::{
+    d4::proposal::{self, LearningProposal},
+    d6,
+};
+use serde_json::json;
 
 const SESSION_ID: &str = "conversation";
 
@@ -63,7 +67,8 @@ async fn run_machine(
         cancel.clone(),
     );
 
-    // The SDK requires an emitter. Display accepted effects, not provisional events.
+    // The SDK assembles streaming chunks. D6 records the resulting effect batch,
+    // not individual emitter messages; accepted effects still own display/state.
     let (tx, rx) = mpsc::unbounded_channel();
     drop(rx);
     let emit = Emitter::new(tx, cancel);
@@ -107,19 +112,32 @@ impl ToolProvider<Session> for Capabilities {
     async fn call(
         &self,
         session: &Session,
-        _request_id: &str,
+        request_id: &str,
         call: CallToolRequestParams,
         _emit: &Emitter,
     ) -> Result<CallToolResult, ErrorData> {
-        if call.name == proposal::TOOL_NAME {
+        d6::record(
+            "tool_started",
+            json!({"id": request_id, "name": call.name, "arguments": call.arguments}),
+        )
+        .map_err(|_| ErrorData::internal_error("trace export failed", None))?;
+        let result = if call.name == proposal::TOOL_NAME {
             let genuine = session
                 .learner_messages
                 .iter()
                 .map(Message::as_concat_text)
                 .collect::<Vec<_>>();
-            return proposal::prepare(call, &genuine);
-        }
-        calculator::execute_allowed_tool(&Ok(call))
+            proposal::prepare(call, &genuine)
+        } else {
+            calculator::execute_allowed_tool(&Ok(call))
+        };
+        let response = Message::user().with_tool_response(request_id, result.clone());
+        d6::record(
+            "tool_finished",
+            d6::messages(&Conversation::new_unvalidated([response])),
+        )
+        .map_err(|_| ErrorData::internal_error("trace export failed", None))?;
+        result
     }
 }
 
@@ -130,9 +148,10 @@ impl InferenceRequestPreparer<Session> for Prompt {
     async fn prepare(
         &self,
         _session: &Session,
-        _conversation: &Conversation,
+        conversation: &Conversation,
         input: InferenceInput,
     ) -> Result<PreparedInferenceRequest> {
+        d6::request(&self.0, conversation, &input.tools)?;
         Ok(PreparedInferenceRequest {
             system_prompt: self.0.clone(),
             tools: input.tools,
@@ -264,7 +283,29 @@ impl EffectHandler<Session, Effect> for Runtime {
     ) -> Result<()> {
         // alpha.15 can return partial messages alongside a provider error.
         // Reject the whole inference batch before any requests become executable.
-        validate_response(effects)?;
+        let received: Vec<_> = effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Message(message) => Some(message.clone()),
+                _ => None,
+            })
+            .collect();
+        let is_response = received
+            .iter()
+            .any(|message| message.role == Role::Assistant);
+        let snapshot = d6::messages(&Conversation::new_unvalidated(received));
+        if is_response {
+            // The stream has ended (or failed); partial output is not acceptance.
+            d6::record("response_received", snapshot.clone())?;
+        }
+        if let Err(error) = validate_response(effects) {
+            d6::record(
+                "effects_rejected",
+                json!({"messages": snapshot, "reason": "completion_validation"}),
+            )?;
+            return Err(error);
+        }
+        d6::record("effects_accepted", json!({"messages": snapshot}))?;
         let mut stored = self
             .0
             .lock()
