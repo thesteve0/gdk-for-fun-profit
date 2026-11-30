@@ -51,6 +51,7 @@ fn context_contains_contract_and_guidance_but_no_reference_material_or_welcome()
         "nor a guaranteed realized-loss ceiling",
         "Respond directly to the learner's message",
         "optional starting points, not required steps",
+        "you MUST incorporate it into your answer and cite it appropriately",
     ] {
         assert!(context.contains(boundary), "missing boundary: {boundary}");
     }
