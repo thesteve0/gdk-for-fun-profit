@@ -6,6 +6,8 @@ The SDK is now **Open Intelligence Kit (oi-kit), formerly the Goose Development 
 
 The running example will be an **educational day-trading learning partner** with a deterministic maximum-planned-loss calculator. It does not execute trades or provide personalized financial recommendations.
 
+**Presenting the demos?** See the [branch-by-branch demo walkthrough](docs/demo-walkthrough.md) for switching branches, launching each demo with plain `cargo run`, suggested learner inputs, and IntelliJ code stops. It assumes the services and reference data are already prepared.
+
 ## Demo 6 — tracing and human-reviewed evaluation
 
 **D5 is complete at `8ad3e97` on `d5-rag`.** The user reports that everything is working correctly and has committed and pushed the branch. Local `d5-rag` and stored `origin/d5-rag` matched that commit without fetching; its parent is the completed D4 tip `4eaf052`. This is user-reported successful operation and acceptance, separate from the recorded offline checks below; no additional agent-run rehearsal or test coverage is claimed. Local `d4-memory` and stored `origin/d4-memory` matched that tip without fetching. D4 is user-confirmed complete, including memory, compaction, and the purple approximate-context footer; its final chain is `4eaf052` → `f527d8f` → completed D3 `88f1603` → reviewed D2 `c47d4f3` → `base` `fa5e5c2`. D1 and D2 remain sibling comparisons. The adapted full application remains at `84264ee` on `main`; pristine historical source remains at `upstream-4a28259`.
