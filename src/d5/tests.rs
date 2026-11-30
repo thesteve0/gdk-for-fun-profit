@@ -118,6 +118,25 @@ fn passages_are_separate_json_data_with_lossless_escaping() {
 }
 
 #[test]
+fn citation_instruction_follows_reference_data_only_when_passages_are_kept() {
+    let mut grounding = Grounding::default();
+    grounding.replace(vec![passage("a", "KEPT_TEXT", 0.8)]);
+    assert!(grounding.attachment.ends_with(
+        "End reference passages.\n\nCite the reference passages above in your answer: place each \
+         passage's reference number in square brackets immediately after the claim it supports \
+         (for example [1]). Never cite a number that was not supplied."
+    ));
+    // The instruction sits outside the delimited data block.
+    let prompt = grounding.prompt("BEHAVIOR_ONLY", "SAVED_CONTEXT_ONLY");
+    let (_, after) = prompt.split_once("End reference passages.").unwrap();
+    assert!(after.starts_with("\n\nCite the reference passages above"));
+    // Nothing passes the similarity filter: no attachment and no instruction.
+    let mut none = Grounding::default();
+    none.replace(vec![passage("below", "FILTERED_TEXT", 0.549)]);
+    assert!(none.attachment.is_empty());
+}
+
+#[test]
 fn continue_keeps_metadata_only_and_fresh_selection_resets_numbering() -> Result<()> {
     let mut grounding = Grounding::default();
     grounding.replace(vec![passage("a", "ACTIVE_EXCERPT_ONLY", 0.8)]);
