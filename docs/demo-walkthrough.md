@@ -61,11 +61,12 @@ Do not use `main` or the historical `lessons/` directories as demo launch points
 - `.env`, learner records and build artifacts are ignored local files. Switching
   branches does **not** reset them. Never project `.env` or credential values.
 - **D1–D4** use the bundled provider JSON’s endpoint and first model. The supplied
-  configuration is `http://127.0.0.1:8080`, model `qwen3.6-35b-a3b`. These branches
+  configuration is `http://127.0.0.1:8080`, model `lfm2.5-8b-a1b`. These branches
   do not implement `TUTOR_URL`/`TUTOR_MODEL` overrides. **D5/D6** do, and load `.env`
-  beside the provider JSON; exported environment values take precedence. If your
-  running tutor only works through those overrides, the older demos will not
-  automatically follow them. Resolve that mismatch before presenting.
+  beside the provider JSON; exported environment values take precedence. Every
+  branch’s bundled JSON names `lfm2.5-8b-a1b`, so the older demos follow the
+  running tutor without overrides; a `.env` pointing at a different model still
+  applies only to D5/D6.
 - D5/D6 assume the prepared Harrier/database configuration and existing active
   collection. Having services running is not a substitute for prepared reference
   data and the reader configuration. Do not change the corpus for the walkthrough.
