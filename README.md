@@ -185,7 +185,7 @@ presentation/start-infra.sh stop
 
 | Service | Client endpoint | Supplied configuration |
 |---|---|---|
-| Tutor | `http://127.0.0.1:8080` | Qwen3.6-35B-A3B, `UD-Q6_K_XL` |
+| Tutor | `http://127.0.0.1:8080` | LFM2.5-8B-A1B, `MXFP4_MOE` |
 | Embeddings | `http://127.0.0.1:9999` | Harrier OSS v1 0.6B, last-token pooling |
 | PostgreSQL/pgvector | `127.0.0.1:55432` | Preloaded image, 511 passages in each prepared collection |
 | MLflow | `http://127.0.0.1:5000` | Digest-pinned v3.17.1 image, persistent named volume |
@@ -201,7 +201,7 @@ The application loads the root `.env` **before constructing the provider**, rega
 | Variable | Default / use |
 |---|---|
 | `TUTOR_URL` | Provider JSON endpoint: `http://127.0.0.1:8080` |
-| `TUTOR_MODEL` | First model in provider JSON: `qwen3.6-35b-a3b` |
+| `TUTOR_MODEL` | First model in provider JSON: `lfm2.5-8b-a1b` |
 | `HARRIER_URL` | `http://127.0.0.1:9999` |
 | `RETRIEVAL_DATABASE_URL` | `host=127.0.0.1 port=55432 dbname=harrier user=retrieval_reader` |
 | `MLFLOW_TRACKING_URI` | Listed as `http://127.0.0.1:5000` in `.env.example`; **not consumed by D5** |
@@ -209,7 +209,7 @@ The application loads the root `.env` **before constructing the provider**, rega
 
 The ignored local `.env` contains the supplied demo reader connection, including its existing password. The code defaults specify PostgreSQL's address, database, and reader role only—not a password. On another checkout, copy [.env.example](.env.example) to `.env` without overwriting existing settings, then add the existing container's reader credential. Do not use an administrator connection. Never commit `.env` or credentials. No container, role, schema, or corpus changes are needed for this configuration fix.
 
-[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) remains unchanged and requires no API key. `TUTOR_URL` / `TUTOR_MODEL` are application overrides applied in memory before SDK construction; other provider settings are retained. Harrier's model and embedding profile remain fixed to the prepared collection rather than being an arbitrary model choice. MLflow is configuration for a later layer only: D5 adds no tracing, exporter, or MLflow requests.
+[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) keeps its filename, carries the `lfm2.5-8b-a1b` model, and requires no API key. `TUTOR_URL` / `TUTOR_MODEL` are application overrides applied in memory before SDK construction; other provider settings are retained. Harrier's model and embedding profile remain fixed to the prepared collection rather than being an arbitrary model choice. MLflow is configuration for a later layer only: D5 adds no tracing, exporter, or MLflow requests.
 
 Configured endpoints and provider definitions are trusted operator settings; the retrieval client does not rewrite host configuration. Loading `.env` makes no service requests. Retrieval clients and compatibility checks remain lazy, only when searching—not during startup, chooser display, or summary requests. Never reproduce credentials in logs, diagnostics, or traces. **Historical base does not load the provider JSON.**
 

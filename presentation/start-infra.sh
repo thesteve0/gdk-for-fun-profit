@@ -8,7 +8,7 @@
 #   presentation/start-infra.sh logs tutor   # tail one log: tutor|harrier|postgres|mlflow
 #
 # Services (documented commands from README "Commands to run before the workshops"):
-#   tutor     Qwen3.6-35B-A3B tutor model   http://127.0.0.1:8080  (provider JSON base_url)
+#   tutor     LFM2.5-8B-A1B tutor model     http://127.0.0.1:8080  (provider JSON base_url)
 #   harrier   Harrier 0.6B embedding model  http://127.0.0.1:9999  (Lesson 12-14 retrieval)
 #   postgres  pgvector with the test corpus baked into the image, 127.0.0.1:55432
 #   mlflow    MLflow v3.17.1 tracking server, http://127.0.0.1:5000 (volume gdk-dev-mlflow)
@@ -35,7 +35,7 @@ HARRIER_PORT=9999
 PG_PORT=55432
 MLFLOW_PORT=5000
 
-TUTOR_WAIT=${TUTOR_WAIT:-420}     # seconds to wait for the 35B tutor to finish loading
+TUTOR_WAIT=${TUTOR_WAIT:-420}     # seconds to wait for the tutor model to finish loading
 HARRIER_WAIT=${HARRIER_WAIT:-120}
 POSTGRES_WAIT=${POSTGRES_WAIT:-60}
 MLFLOW_WAIT=${MLFLOW_WAIT:-120}
@@ -133,7 +133,7 @@ stop_pidfile() {
 service_tutor() {
     if pid_alive "$(cat "$STATE_DIR/tutor.pid" 2>/dev/null || true)" || http_ok "http://127.0.0.1:${TUTOR_PORT}/health"; then
         if http_ok "http://127.0.0.1:${TUTOR_PORT}/health"; then
-            say "  tutor     UP    http://127.0.0.1:${TUTOR_PORT}  (qwen3.6-35b-a3b)"
+            say "  tutor     UP    http://127.0.0.1:${TUTOR_PORT}  (lfm2.5-8b-a1b)"
             return 0
         fi
         say "  tutor     STARTING (process alive, /health not ready yet)"
@@ -249,7 +249,7 @@ start_mlflow() {
 }
 
 start_tutor() {
-    printf '[3/4] Tutor model qwen3.6-35b-a3b (port %s) ' "$TUTOR_PORT"
+    printf '[3/4] Tutor model lfm2.5-8b-a1b (port %s) ' "$TUTOR_PORT"
     if http_ok "http://127.0.0.1:${TUTOR_PORT}/health"; then
         say "already running"
         return 0
@@ -260,16 +260,45 @@ start_tutor() {
     else
         local llama_bin
         llama_bin=$(command -v llama) || die "llama (llama.cpp CLI) not found on PATH"
+        # --- Qwen3.6-35B-A3B tutor (previous main model — uncomment to switch back) ---
+        # Vulkan offload on the Radeon 890M (brew llama.cpp >= 1.1.0 ships GPU
+        # backends). UD-Q4_K_XL + KV q8_0, all layers on GPU, no vision projector.
+        # Measured on this machine: ~21 t/s generation, ~5.5 s TTFT on 3k-token
+        # prompts (old CPU-only Q6 setup: ~19 t/s, ~7.2 s). No speculative
+        # decoding: ngram acceptance ~10% (net slower) and the GGUF has no MTP head.
+        #start_background tutor "$llama_bin" serve \
+        #    -hf unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_XL \
+        #    --alias qwen3.6-35b-a3b \
+        #    --host 127.0.0.1 --port "$TUTOR_PORT" \
+        #    --jinja --reasoning-format deepseek \
+        #    --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 \
+        #    --presence-penalty 1.5 --repeat-penalty 1.0 \
+        #    -ngl 99 -fa on --no-mmproj \
+        #    -ctk q8_0 -ctv q8_0 \
+        #    --ctx-size 131072 --parallel 1 \
+        #    --batch-size 2048 --ubatch-size 512 \
+        #    --cache-prompt --metrics
+
+        # --- LFM2.5-8B-A1B MXFP4 MoE (current main tutor model) ---
+        # Liquid AI MoE reasoning model: 8.47B total / ~1.5B active, 5.35 GB file.
+        # Vulkan offload on the Radeon 890M, all layers on GPU. Measured on this
+        # machine: ~50 t/s generation, ~1650 t/s prompt eval on ~900-token prompts
+        # (ubatch 2048 is +17% prompt eval vs the 512 default). Flash attention is
+        # requested (-fa on) but auto-disabled by llama.cpp: no Vulkan FA kernel
+        # for this architecture yet. Speculative decoding tested and rejected on
+        # this hardware: DSpark ~2x slower (22% draft acceptance), ngram had zero
+        # accepted drafts. Full details: local-llm-benchmark/models/lfm2.5-8b-a1b.md.
+        # Reasoning model: chain-of-thought arrives in reasoning_content (needs
+        # --jinja); budget generous max_tokens in tutor requests.
         start_background tutor "$llama_bin" serve \
-            -hf unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q6_K_XL \
-            --alias qwen3.6-35b-a3b \
+            -hf unsloth/LFM2.5-8B-A1B-GGUF:MXFP4_MOE \
+            --alias lfm2.5-8b-a1b \
             --host 127.0.0.1 --port "$TUTOR_PORT" \
-            --jinja --reasoning-format deepseek \
-            --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 \
-            --presence-penalty 1.5 --repeat-penalty 1.0 \
-            --gpu-layers all --kv-offload --flash-attn auto \
-            --ctx-size 131072 --parallel 1 \
-            --batch-size 2048 --ubatch-size 512 \
+            --jinja \
+            --temp 0.2 --top-k 80 --repeat-penalty 1.05 \
+            -ngl 99 -fa on \
+            --ctx-size 32768 --parallel 1 \
+            --batch-size 2048 --ubatch-size 2048 \
             --cache-prompt --metrics
         say "launched (pid $(cat "$pidfile"), log $STATE_DIR/tutor.log)"
     fi
@@ -316,7 +345,7 @@ cmd_start() {
     say ""
     if [ "$failures" -eq 0 ]; then
         say "All Lesson 14 infrastructure is up."
-        say "  Tutor provider JSON : custom_aa_llama_qwen3_6-35b.json (base_url http://127.0.0.1:${TUTOR_PORT})"
+        say "  Tutor provider JSON : custom_aa_llama_qwen3_6-35b.json (base_url http://127.0.0.1:${TUTOR_PORT}; served model is now lfm2.5-8b-a1b)"
         say "  MLflow UI           : http://127.0.0.1:${MLFLOW_PORT} (pick/create an experiment, then export MLFLOW_EXPERIMENT_ID)"
         say "  Logs                : $STATE_DIR/{tutor,harrier}.log"
         say "  Stop everything     : presentation/start-infra.sh stop"
