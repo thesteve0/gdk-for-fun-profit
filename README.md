@@ -146,7 +146,7 @@ presentation/start-infra.sh stop
 
 | Service | Client endpoint | Supplied configuration |
 |---|---|---|
-| Tutor | `http://127.0.0.1:8080` | Qwen3.6-35B-A3B, `UD-Q6_K_XL` |
+| Tutor | `http://127.0.0.1:8080` | LFM2.5-8B-A1B, `MXFP4_MOE` |
 | Embeddings | `http://127.0.0.1:9999` | Harrier OSS v1 0.6B, last-token pooling |
 | PostgreSQL/pgvector | `127.0.0.1:55432` | Preloaded image, 511 passages in each prepared collection |
 | MLflow | `http://127.0.0.1:5000` | Digest-pinned v3.17.1 image, persistent named volume |
@@ -157,7 +157,7 @@ Logs/PID files default to `/tmp/gdk-presentation-infra/`. `stop` removes the dis
 
 ### Provider and environment reference
 
-[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) retains the local endpoint `http://127.0.0.1:8080` and model `qwen3.6-35b-a3b`, without an API key requirement. The provider-support library selects the first model. D3 main retains that existing loader and default path, with no provider-path CLI option. **Base does not load this file.**
+[custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) retains the local endpoint `http://127.0.0.1:8080` and model `lfm2.5-8b-a1b`, without an API key requirement. The provider-support library selects the first model. D3 main retains that existing loader and default path, with no provider-path CLI option. **Base does not load this file.**
 
 If a future caller needs environment configuration, copy [.env.example](.env.example) to `.env` without overwriting an existing file, then edit it. Never commit `.env` or credentials. Provider definitions are trusted configuration; review their endpoints before use.
 
