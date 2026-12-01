@@ -61,7 +61,7 @@ Keep the dependency versions unchanged. In particular, `goose-agent` and `goose-
 
 ### 2. Provider and environment
 
-The bundled [custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) selects the local tutor at `http://127.0.0.1:8080`, model `qwen3.6-35b-a3b`. It requires no API key. The application uses the first model declared in the selected provider JSON and accepts an optional positional provider-file override.
+The bundled [custom_aa_llama_qwen3_6-35b.json](custom_aa_llama_qwen3_6-35b.json) selects the local tutor at `http://127.0.0.1:8080`, model `lfm2.5-8b-a1b`. It requires no API key. The application uses the first model declared in the selected provider JSON and accepts an optional positional provider-file override.
 
 If environment configuration is needed, copy [.env.example](.env.example) to `.env` **without overwriting an existing file**, then edit it. The application loads `.env` using `dotenvy` before constructing the provider. Never commit API keys or `.env`.
 
@@ -76,7 +76,7 @@ presentation/start-infra.sh status
 
 | Service | Local endpoint | Supplied configuration |
 |---|---|---|
-| Tutor | `http://127.0.0.1:8080` | `llama serve`, Qwen3.6-35B-A3B, `UD-Q6_K_XL` quantization |
+| Tutor | `http://127.0.0.1:8080` | `llama serve`, LFM2.5-8B-A1B, `MXFP4_MOE` quantization |
 | Embeddings | `http://127.0.0.1:9999` | `llama-server`, Harrier OSS v1 0.6B, last-token pooling |
 | PostgreSQL/pgvector | `127.0.0.1:55432` | Preloaded image with 511 passages in each prepared collection |
 | MLflow | `http://127.0.0.1:5000` | Digest-pinned MLflow v3.17.1 image, persistent named volume |
